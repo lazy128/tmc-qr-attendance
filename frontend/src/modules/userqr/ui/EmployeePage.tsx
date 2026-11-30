@@ -1,13 +1,8 @@
 import { useEffect, useEffectEvent, useState } from "react";
-import { BadgeCheck, Clock3, QrCode } from "lucide-react";
+import { BadgeCheck, Clock3, QrCode, Smartphone, X } from "lucide-react";
 import { ApiRequestError } from "../../shared/http/client";
 import { errorMessage } from "../../shared/lib/error-message";
-import {
-  checkInCodeFromQr,
-  employeeQrPayload,
-  guardQrPayload,
-  type CheckInCode,
-} from "../../shared/lib/qr-link";
+import { checkInCodeFromQr, employeeQrPayload, type CheckInCode } from "../../shared/lib/qr-link";
 import { QrCanvas } from "../../shared/ui/QrCanvas";
 import { AppPage } from "../../shared/ui/AppPage";
 import { TrustedDevicesPanel } from "../../shared/ui/TrustedDevicesPanel";
@@ -21,12 +16,12 @@ import {
   workflow,
   type AttendanceStatus,
   type Employee,
+  type EmployeeLogin,
   type Pass,
 } from "../../shared/workflow";
 
 const phoneRefreshLeadMs = 3_000;
 const kioskRefreshLeadMs = 8_000;
-type QrMode = "ENTRY" | "EXIT" | "GUARD";
 
 function qrLifetimeMs(token: string): number | undefined {
   try {
@@ -45,51 +40,51 @@ function qrLifetimeMs(token: string): number | undefined {
 function EmployeePass({
   employee,
   confirmationView,
-  personalSelfEnabled,
   onFinishedChange,
+  onNewWorkday,
 }: {
   employee: Employee;
   confirmationView: boolean;
-  personalSelfEnabled: boolean;
   onFinishedChange: (finished: boolean) => void;
+  onNewWorkday: () => void;
 }) {
-  const [mode, setMode] = useState<QrMode | null>(null);
   const [qr, setQr] = useState<{ pass: Pass; deadline: number } | null>(null);
   const [liveAttendance, setLiveAttendance] = useState<AttendanceStatus | null>(null);
   const [now, setNow] = useState(0);
   const [error, setError] = useState("");
   const [revoked, setRevoked] = useState(false);
   const pass = qr?.pass;
-  const today = liveAttendance ?? pass;
+  const today = liveAttendance;
   const confirmed = today?.status === "IN_SHIFT";
   const left = today?.status === "LEFT";
-  const currentMode = mode ?? (personalSelfEnabled && !confirmed && !left ? "ENTRY" : null);
-  const guardMode = currentMode === "GUARD";
-  const showQr = !confirmationView && !left && currentMode !== null;
+  const showQr = today !== null && !confirmationView && !left;
+  const workDate = today?.workDate;
+  const attendanceStatus = today?.status;
 
-  function openQr(next: QrMode | null) {
+  function clearQr() {
     setQr(null);
     setError("");
     setRevoked(false);
-    setMode(next);
   }
 
   const updateAttendance = useEffectEvent((latest: AttendanceStatus) => {
-    if (today && (today.workDate !== latest.workDate || today.status !== latest.status))
-      openQr(null);
+    if (workDate && workDate !== latest.workDate) onNewWorkday();
+    if (workDate !== latest.workDate || attendanceStatus !== latest.status) clearQr();
     setLiveAttendance(latest);
     onFinishedChange(latest.status === "LEFT");
   });
   const fetchPass = useEffectEvent(async (signal: AbortSignal) => {
     const requestedAt = performance.now();
     try {
-      const direction =
-        currentMode === "EXIT" ? "EXIT" : currentMode === "ENTRY" ? "ENTRY" : undefined;
-      const issued = await workflow.pass(signal, direction);
+      const issued = await workflow.pass(signal);
       if (signal.aborted) return;
       if (issued.employeeId !== employee.id) {
         setQr(null);
         window.dispatchEvent(new Event("tmc-session-changed"));
+        return;
+      }
+      if (issued.workDate !== workDate || issued.status !== attendanceStatus) {
+        updateAttendance(issued);
         return;
       }
       const receivedAt = performance.now();
@@ -115,22 +110,24 @@ function EmployeePass({
     }
   });
   const deadline = qr?.deadline;
-  const payload = pass
-    ? (guardMode ? guardQrPayload : employeeQrPayload)(pass.token, window.location.origin)
-    : "";
+  const payload = pass ? employeeQrPayload(pass.token, window.location.origin) : "";
   const phoneLink = payload.startsWith("http");
   const refreshLead = phoneLink ? phoneRefreshLeadMs : kioskRefreshLeadMs;
   useEffect(() => {
     if (!showQr || revoked || error) return;
     const controller = new AbortController();
-    const delay =
-      deadline === undefined ? 0 : Math.max(1000, deadline - performance.now() - refreshLead);
-    const timer = window.setTimeout(() => void fetchPass(controller.signal), delay);
+    let timer: number | undefined;
+    if (deadline === undefined) {
+      void fetchPass(controller.signal);
+    } else {
+      const delay = Math.max(1000, deadline - performance.now() - refreshLead);
+      timer = window.setTimeout(() => void fetchPass(controller.signal), delay);
+    }
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [employee.id, deadline, refreshLead, error, revoked, showQr, currentMode]);
+  }, [employee.id, deadline, refreshLead, error, revoked, showQr, workDate, attendanceStatus]);
   useEffect(() => {
     if (deadline === undefined) return;
     const timer = window.setInterval(() => setNow(performance.now()), 250);
@@ -138,7 +135,7 @@ function EmployeePass({
   }, [deadline]);
   useEffect(() => {
     const controller = new AbortController();
-    let timer = window.setTimeout(refreshAttendance, 0);
+    let timer: number | undefined;
     async function refreshAttendance() {
       try {
         const latest = await workflow.attendance(controller.signal);
@@ -155,6 +152,7 @@ function EmployeePass({
         if (!controller.signal.aborted) timer = window.setTimeout(refreshAttendance, 2000);
       }
     }
+    void refreshAttendance();
     return () => {
       controller.abort();
       window.clearTimeout(timer);
@@ -223,41 +221,9 @@ function EmployeePass({
           <strong>Đã xác nhận chấm công</strong>
         </div>
       )}
-      {!confirmationView && !left && (
-        <div className="workflow-actions">
-          {personalSelfEnabled && confirmed && (
-            <button
-              type="button"
-              className="workflow-button"
-              aria-expanded={currentMode === "EXIT"}
-              onClick={() => openQr(currentMode === "EXIT" ? null : "EXIT")}
-            >
-              {currentMode === "EXIT" ? "Ẩn QR giờ ra" : "Mở QR giờ ra"}
-            </button>
-          )}
-          <button
-            type="button"
-            className="workflow-button secondary"
-            aria-expanded={guardMode}
-            onClick={() => openQr(guardMode ? null : "GUARD")}
-          >
-            {guardMode
-              ? personalSelfEnabled && !confirmed
-                ? "Về QR cá nhân"
-                : "Ẩn QR cho bảo vệ"
-              : "Mở QR cho bảo vệ quét"}
-          </button>
-        </div>
-      )}
       {showQr && (
         <>
-          <h3>
-            {guardMode
-              ? "Mã QR cho bảo vệ"
-              : currentMode === "EXIT"
-                ? "Mã QR giờ ra"
-                : "Chấm công cá nhân tự quét"}
-          </h3>
+          <h3>QR chấm công {confirmed ? "ra" : "vào"}</h3>
           <div className="workflow-qr">
             {pass && canScan ? (
               <QrCanvas key={pass.token} payload={payload} label="Mã QR truy cập" />
@@ -274,11 +240,9 @@ function EmployeePass({
           </div>
           {canScan && (
             <p className="workflow-qr-hint">
-              {guardMode
-                ? `Đưa mã cho bảo vệ tại ${siteName(employee.siteId)}. Trạm được giao sẽ ghi giờ vào hoặc ra.`
-                : phoneLink
-                  ? `Quét mã bằng điện thoại đã đăng nhập cùng tài khoản để gửi giờ ${currentMode === "EXIT" ? "ra" : "vào"} cho Nhân sự.`
-                  : "Trên điện thoại, dùng mục Quét QR chấm công để đọc mã này."}
+              {phoneLink
+                ? `Dùng Camera điện thoại và cùng tài khoản TMC để tự ghi giờ ${confirmed ? "ra" : "vào"}.`
+                : "Trên điện thoại, dùng mục Quét QR chấm công và đăng nhập cùng tài khoản TMC."}
             </p>
           )}
           {error && (
@@ -341,6 +305,10 @@ export function EmployeePage() {
             linkedCode={linkedCode}
             confirmationView={confirmationView}
             clearLink={() => setLinkedCode(null)}
+            onNewWorkday={() => {
+              setLinkedCode(null);
+              setConfirmationView(false);
+            }}
           />
         )}
       </RequireAccount>
@@ -353,28 +321,22 @@ function EmployeeProfile({
   linkedCode,
   confirmationView,
   clearLink,
+  onNewWorkday,
 }: {
   employeeId: string | null;
   linkedCode: CheckInCode | null;
   confirmationView: boolean;
   clearLink: () => void;
+  onNewWorkday: () => void;
 }) {
   const [employee, setEmployee] = useState<Employee | null>(null);
-  const [personalSelfEnabled, setPersonalSelfEnabled] = useState<boolean | null>(null);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const [qrRevision, setQrRevision] = useState(0);
   const [finished, setFinished] = useState<boolean | null>(null);
+  const [phoneLogin, setPhoneLogin] = useState<EmployeeLogin | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    void workflow
-      .config(controller.signal)
-      .then((config) => {
-        if (!controller.signal.aborted) setPersonalSelfEnabled(config.personalSelfEnabled);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setPersonalSelfEnabled(false);
-      });
     workflow
       .employee(controller.signal)
       .then((person) => {
@@ -392,11 +354,33 @@ function EmployeeProfile({
   }, [employeeId, reload]);
   return (
     <div className="grid gap-4">
+      <div className="order-first empty:hidden" aria-live="polite">
+        {phoneLogin && !confirmationView && (
+          <div className="workflow-today">
+            <Smartphone aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <strong>Đăng nhập điện thoại thành công</strong>
+              <p>
+                {phoneLogin.deviceName || phoneLogin.deviceLabel} ·{" "}
+                {displayTime(phoneLogin.signedInAt)}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="workflow-button secondary"
+              aria-label="Đóng thông báo đăng nhập"
+              onClick={() => setPhoneLogin(null)}
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      </div>
       {employee && (finished === false || confirmationView) && (
         <EmployeeCheckIn
+          key={confirmationView ? "confirmation" : "scan"}
           linkedCode={linkedCode}
           confirmationView={confirmationView}
-          personalSelfEnabled={personalSelfEnabled}
           finished={finished === true}
           clearLink={clearLink}
           onRecorded={() => setQrRevision((revision) => revision + 1)}
@@ -425,8 +409,8 @@ function EmployeeProfile({
             key={`${employee.id}-${qrRevision}`}
             employee={employee}
             confirmationView={confirmationView}
-            personalSelfEnabled={personalSelfEnabled === true}
             onFinishedChange={setFinished}
+            onNewWorkday={onNewWorkday}
           />
         )}
       </section>
@@ -434,6 +418,7 @@ function EmployeeProfile({
       {employee && (
         <EmployeeActivityPanel
           employeeId={employee.id}
+          onPhoneLogin={setPhoneLogin}
           onSessionsClosed={() => setQrRevision((revision) => revision + 1)}
         />
       )}

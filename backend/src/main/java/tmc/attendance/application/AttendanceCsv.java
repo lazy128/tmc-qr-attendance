@@ -14,7 +14,8 @@ public final class AttendanceCsv {
     );
     for (AttendanceRecord row : records) {
       if (!row.eligible() || row.suspicious()
-          || (!"ACKED".equals(row.command()) && !"MANUAL_PASSAGE".equals(row.evidence()))) continue;
+          || (!"ACKED".equals(row.command()) && !"MANUAL_PASSAGE".equals(row.evidence())
+              && !"PERSONAL_CHECK_IN".equals(row.evidence()))) continue;
       if (!month.equals(YearMonth.from(row.scannedAt().atZone(zone)))) continue;
       csv.append(field(row.eventId())).append(',')
           .append(field(row.employeeId())).append(',')

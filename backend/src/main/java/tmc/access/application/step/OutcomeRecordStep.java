@@ -4,6 +4,7 @@ import tmc.access.application.AccessContext;
 import tmc.access.application.StepResult;
 import tmc.access.application.VerificationStep;
 import tmc.access.domain.AccessRequest;
+import tmc.access.domain.AccessStates.Channel;
 import tmc.access.domain.AccessStates.Reason;
 import tmc.access.domain.port.AttemptStore;
 
@@ -22,6 +23,11 @@ public final class OutcomeRecordStep implements VerificationStep {
   @Override
   public String name() {
     return "OutcomeRecord";
+  }
+
+  @Override
+  public boolean applies(AccessRequest request) {
+    return request.channel() != Channel.PERSONAL_QR;
   }
 
   @Override

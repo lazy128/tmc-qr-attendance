@@ -37,7 +37,12 @@ class ShiftCalendarTest {
     var jdbc = database();
     scan(jdbc, "NV001", Direction.ENTRY, at(TODAY.minusDays(1), "06:05"), "previous-in");
     scan(jdbc, "NV001", Direction.EXIT, at(TODAY.minusDays(1), "14:05"), "previous-out");
-    assertThat(tracker(jdbc, 1).denial("SITE-BD", "NV001", Direction.ENTRY, at(TODAY, "05:50"))).isNull();
+    var presence = tracker(jdbc, 1);
+    assertThat(presence.denial("SITE-BD", "NV001", Direction.EXIT, at(TODAY, "05:50"))).isEqualTo(Reason.ANTI_PASSBACK);
+    assertThat(presence.denial("SITE-BD", "NV001", Direction.ENTRY, at(TODAY, "05:50"))).isNull();
+    scan(jdbc, "NV001", Direction.ENTRY, at(TODAY, "05:50"), "today-in");
+    assertThat(presence.denial("SITE-BD", "NV001", Direction.ENTRY, at(TODAY.minusDays(1), "14:06")))
+        .isEqualTo(Reason.OUTSIDE_SHIFT);
   }
 
   @Test
@@ -57,6 +62,8 @@ class ShiftCalendarTest {
     scan(jdbc, "NV001", Direction.EXIT, at(TODAY, "09:00"), "one-out");
     assertThat(tracker(jdbc, 1).denial("SITE-BD", "NV001", Direction.ENTRY, at(TODAY, "09:30")))
         .isEqualTo(Reason.SHIFT_COMPLETED);
+    assertThat(tracker(jdbc, 2).denial("SITE-BD", "NV001", Direction.EXIT, at(TODAY, "09:30")))
+        .isEqualTo(Reason.ALREADY_EXITED);
     assertThat(tracker(jdbc, 2).denial("SITE-BD", "NV001", Direction.ENTRY, at(TODAY, "09:30"))).isNull();
     scan(jdbc, "NV001", Direction.ENTRY, at(TODAY, "09:30"), "two-in");
     scan(jdbc, "NV001", Direction.EXIT, at(TODAY, "11:00"), "two-out");

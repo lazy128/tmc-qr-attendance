@@ -1,4 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { GatePage } from "../modules/access/ui/GatePage";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-export const Route = createFileRoute("/gate")({ component: GatePage });
+export const Route = createFileRoute("/gate")({
+  beforeLoad: () => {
+    throw redirect({ to: "/employee", replace: true });
+  },
+});

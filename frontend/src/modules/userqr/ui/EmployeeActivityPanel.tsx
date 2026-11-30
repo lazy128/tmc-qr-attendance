@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { errorMessage } from "../../shared/lib/error-message";
 import {
   accountApi,
@@ -6,6 +6,7 @@ import {
   siteName,
   workflow,
   type EmployeeActivity,
+  type EmployeeLogin,
 } from "../../shared/workflow";
 
 const activityTime = new Intl.DateTimeFormat("vi-VN", {
@@ -13,14 +14,18 @@ const activityTime = new Intl.DateTimeFormat("vi-VN", {
   timeStyle: "short",
   timeZone: businessZone,
 });
+const mobileDevice = /^(iPhone|iPad|Android)\b/;
 
 export function EmployeeActivityPanel({
   employeeId,
   onSessionsClosed,
+  onPhoneLogin,
 }: {
   employeeId: string;
   onSessionsClosed: () => void;
+  onPhoneLogin: (login: EmployeeLogin) => void;
 }) {
+  const latestLoginTime = useRef<number | null>(null);
   const [data, setData] = useState<EmployeeActivity | null>(null);
   const [revision, setRevision] = useState(0);
   const [notice, setNotice] = useState("");
@@ -41,12 +46,31 @@ export function EmployeeActivityPanel({
           window.dispatchEvent(new Event("tmc-session-changed"));
           return;
         }
+        const previous = latestLoginTime.current;
+        const viewingOnPhone = activity.recentLogins.some(
+          (login) => login.current && mobileDevice.test(login.deviceLabel),
+        );
+        if (previous !== null && !viewingOnPhone) {
+          const phoneLogin = activity.recentLogins.find(
+            (login) =>
+              !login.current &&
+              mobileDevice.test(login.deviceLabel) &&
+              Date.parse(login.signedInAt) > previous,
+          );
+          if (phoneLogin) onPhoneLogin(phoneLogin);
+        }
+        const newest = activity.recentLogins[0];
+        latestLoginTime.current = Math.max(
+          previous ?? 0,
+          newest ? Date.parse(newest.signedInAt) : 0,
+        );
         setData(activity);
         setError("");
       } catch (cause) {
         if (!request.signal.aborted) setError(errorMessage(cause));
       } finally {
-        if (!request.signal.aborted) timer = window.setTimeout(refresh, 12_000);
+        if (!request.signal.aborted)
+          timer = window.setTimeout(refresh, document.hidden ? 12_000 : 4_000);
       }
     }
     void refresh();
@@ -54,7 +78,7 @@ export function EmployeeActivityPanel({
       request.abort();
       window.clearTimeout(timer);
     };
-  }, [employeeId, revision]);
+  }, [employeeId, onPhoneLogin, revision]);
 
   async function closeOthers() {
     setClosing(true);
@@ -177,7 +201,9 @@ export function EmployeeActivityPanel({
                       {login.deviceLabel} ·{" "}
                       {login.deviceCode ? `Mã ${login.deviceCode}` : "Phiên cũ"}
                     </p>
-                    <p>{login.clientIp ? `IP ${login.clientIp}` : "IP chưa được ghi khi đăng nhập"}</p>
+                    <p>
+                      {login.clientIp ? `IP ${login.clientIp}` : "IP chưa được ghi khi đăng nhập"}
+                    </p>
                     <p>
                       {activityTime.format(new Date(login.signedInAt))} ·{" "}
                       {login.current

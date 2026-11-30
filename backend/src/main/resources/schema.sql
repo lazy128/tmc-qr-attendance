@@ -140,6 +140,9 @@ ALTER TABLE station_registry ADD COLUMN IF NOT EXISTS directions VARCHAR(24) DEF
 ALTER TABLE station_registry ADD COLUMN IF NOT EXISTS opens_at TIME;
 ALTER TABLE station_registry ADD COLUMN IF NOT EXISTS closes_at TIME;
 ALTER TABLE access_attempt ADD COLUMN IF NOT EXISTS channel VARCHAR(20) DEFAULT 'GATE_SCAN' NOT NULL;
+ALTER TABLE access_attempt ADD COLUMN IF NOT EXISTS scan_device_key VARCHAR(64);
+ALTER TABLE access_attempt ADD COLUMN IF NOT EXISTS scan_work_date DATE;
+CREATE INDEX IF NOT EXISTS idx_access_scan_device_day ON access_attempt(scan_work_date, scan_device_key);
 ALTER TABLE access_attempt ADD COLUMN IF NOT EXISTS attendance_gate BOOLEAN DEFAULT TRUE NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_personal_quota ON access_attempt(channel,employee_id,scanned_at);
 CREATE INDEX IF NOT EXISTS idx_access_pending_scan ON access_attempt (site_id, employee_id, attendance_gate, command_state);

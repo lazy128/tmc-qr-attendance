@@ -56,16 +56,22 @@ public final class JdbcPresenceTracker implements PresenceTracker {
         WHERE p.site_id=? AND p.employee_id=?
         """, rs -> rs.next() ? new DailyPresence(rs.getString(1), rs.getString(2),
         rs.getObject(3, OffsetDateTime.class).toInstant()) : null, site, employee);
-    if (presence == null || !date.equals(calendar.workDateFor(employee, presence.recordedAt()))) {
+    if (presence == null) {
       return allows(null, next) ? null : Reason.ANTI_PASSBACK;
     }
+    var presenceDate = calendar.workDateFor(employee, presence.recordedAt());
+    if (date.isBefore(presenceDate)) return Reason.OUTSIDE_SHIFT;
+    if (date.isAfter(presenceDate)) return allows(null, next) ? null : Reason.ANTI_PASSBACK;
+    if (next == Direction.EXIT && Direction.EXIT.name().equals(presence.direction())
+        && !"MANUAL_CORRECTION".equals(presence.evidence())) return Reason.ALREADY_EXITED;
     if (next == Direction.ENTRY && Direction.EXIT.name().equals(presence.direction())
         && !"MANUAL_CORRECTION".equals(presence.evidence())) {
       if (pairsPerDay == 1) return Reason.SHIFT_COMPLETED;
       var range = calendar.searchRange(employee, date);
       long completed = jdbc.query("""
           SELECT scanned_at FROM access_attempt WHERE site_id=? AND employee_id=? AND attendance_gate=TRUE
-          AND (command_state='ACKED' OR evidence='MANUAL_PASSAGE') AND direction='EXIT' AND scanned_at>=? AND scanned_at<?
+          AND (command_state='ACKED' OR evidence IN ('MANUAL_PASSAGE','PERSONAL_CHECK_IN'))
+          AND direction='EXIT' AND scanned_at>=? AND scanned_at<?
           """, (rs, row) -> rs.getObject(1, OffsetDateTime.class).toInstant(), site, employee,
           range.start().atOffset(ZoneOffset.UTC), range.endExclusive().atOffset(ZoneOffset.UTC))
           .stream().filter(time -> date.equals(calendar.workDateFor(employee, time))).count();
@@ -87,6 +93,10 @@ public final class JdbcPresenceTracker implements PresenceTracker {
 
   void manuallyConfirmed(String site, String employee, Direction direction, String event) {
     storePresence(site, employee, direction, event, "MANUAL_PASSAGE");
+  }
+
+  void recordedPersonal(String site, String employee, Direction direction, String event) {
+    storePresence(site, employee, direction, event, "PERSONAL_CHECK_IN");
   }
 
   private void storePresence(String site, String employee, Direction direction, String event, String evidence) {

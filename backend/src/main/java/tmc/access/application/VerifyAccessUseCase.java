@@ -134,7 +134,8 @@ public final class VerifyAccessUseCase {
     return new AccessAttempt(
         request.eventId(),
         request.correlationId(),
-        reason == Reason.REPLAY || reason == Reason.ANTI_PASSBACK || reason == Reason.COMMAND_PENDING
+        reason == Reason.REPLAY || reason == Reason.ANTI_PASSBACK || reason == Reason.ALREADY_EXITED
+            || reason == Reason.COMMAND_PENDING
             ? context.employeeId : null,
         request.siteId(),
         request.stationId(),

@@ -46,9 +46,15 @@ public final class TokenSignatureAndTimeStep implements VerificationStep {
     try {
       var claims = validator.validate(request.token());
       context.claims = claims;
-      String audience = request.channel() == Channel.PERSONAL_SELF ? Channel.PERSONAL_AUDIENCE : expectedAudience;
+      String audience = switch (request.channel()) {
+        case PERSONAL_QR -> Channel.ATTENDANCE_QR_AUDIENCE;
+        case PERSONAL_SELF -> Channel.PERSONAL_AUDIENCE;
+        default -> expectedAudience;
+      };
+      var direction = claims.attendanceDirection();
       if (!expectedIssuer.equals(claims.issuer()) || !audience.equals(claims.audience())
-          || (request.channel() != Channel.PERSONAL_SELF && claims.attendanceDirection() != null)) {
+          || (request.channel() == Channel.PERSONAL_QR && direction != request.direction())
+          || (request.channel() != Channel.PERSONAL_SELF && request.channel() != Channel.PERSONAL_QR && direction != null)) {
         return StepResult.deny(Reason.INVALID_TOKEN);
       }
       var now = clock.now();

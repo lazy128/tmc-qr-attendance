@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Download, RefreshCw } from "lucide-react";
 import { GateIncidentQueue } from "../../access/ui/GateIncidentQueue";
 import { PayrollBatchesPanel } from "./PayrollBatchesPanel";
+import { SharedDevicesPanel } from "./SharedDevicesPanel";
 import { errorMessage } from "../../shared/lib/error-message";
 import { AppPage } from "../../shared/ui/AppPage";
 import { TrustedDevicesPanel } from "../../shared/ui/TrustedDevicesPanel";
@@ -246,6 +247,15 @@ function Timesheet({ role, assignedSite }: { role: Role; assignedSite: string | 
           <RefreshCw size={16} /> Làm mới
         </button>
       </div>
+      {role === "ADMIN" && month && (
+        <SharedDevicesPanel
+          key={`${month}/${site}/${filter}`}
+          month={month}
+          site={site}
+          employee={filter}
+          revision={reload}
+        />
+      )}
       {canExport && (
         <div className="workflow-exports">
           <div>

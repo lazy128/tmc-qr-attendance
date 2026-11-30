@@ -43,6 +43,8 @@ public final class PersistAndConsumeStep implements VerificationStep {
   public StepResult execute(AccessRequest request, AccessContext context) {
     var claims = context.claims;
     boolean selfReported = request.channel() == Channel.PERSONAL_SELF;
+    boolean personalQr = request.channel() == Channel.PERSONAL_QR;
+    boolean sendsCommand = !selfReported && !personalQr;
     var attempt = new AccessAttempt(
         request.eventId(),
         request.correlationId(),
@@ -57,16 +59,16 @@ public final class PersistAndConsumeStep implements VerificationStep {
         claims.jti(),
         Decision.ALLOW,
         null,
-        selfReported ? Command.NOT_SENT : Command.SENT,
-        sensorConfigured && !selfReported ? Passage.UNCONFIRMED : Passage.NOT_AVAILABLE,
+        sendsCommand ? Command.SENT : Command.NOT_SENT,
+        sensorConfigured && sendsCommand ? Passage.UNCONFIRMED : Passage.NOT_AVAILABLE,
         false,
-        selfReported ? Evidence.SELF_REPORTED : null,
+        personalQr ? Evidence.PERSONAL_CHECK_IN : selfReported ? Evidence.SELF_REPORTED : null,
         false,
         context.attendanceGate,
         request.channel()
     );
     try {
-      attempts.persistPrepared(attempt, claims.jti());
+      attempts.persistPrepared(attempt, claims.jti(), request.browserScan());
       context.attempt = attempt;
       context.persisted = true;
       return StepResult.ok();

@@ -26,15 +26,18 @@ public final class AccessStates {
   public enum Channel {
     GATE_SCAN,
     STATION_QR,
+    PERSONAL_QR,
     PERSONAL_SELF;
 
     public static final String PERSONAL_AUDIENCE = "tmc-personal-checkin";
+    public static final String ATTENDANCE_QR_AUDIENCE = "tmc-attendance-qr";
   }
 
   public enum Evidence {
     ACK_ONLY,
     PASSAGE_CONFIRMED,
     SELF_REPORTED,
+    PERSONAL_CHECK_IN,
     MANUAL_PASSAGE,
     MANUAL_NO_PASSAGE
   }
@@ -49,6 +52,7 @@ public final class AccessStates {
     CVER_MISMATCH,
     DEVICE_MISMATCH,
     ANTI_PASSBACK,
+    ALREADY_EXITED,
     COMMAND_PENDING,
     PERSONAL_SELF_LIMIT,
     SHIFT_COMPLETED,

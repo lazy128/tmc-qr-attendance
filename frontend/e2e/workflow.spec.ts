@@ -18,10 +18,7 @@ test("serves the TMC favicon and keeps private areas behind sign-in", async ({ p
 
   await page.goto(base + "/gate#qr=scanned-code");
   await expect(page.getByRole("heading", { name: "Đăng nhập" })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText(/Đăng nhập bằng tài khoản bảo vệ của trạm/)).toContainText(
-    "Nếu mã vừa quét hết hạn",
-  );
-  await expect(page.getByRole("button", { name: "Xác nhận quét" })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/employee(?:#.*)?$/);
 });
 
 async function login(request: APIRequestContext, username: string, password: string) {
@@ -83,13 +80,13 @@ async function readQr(page: Page, name: string) {
   return data;
 }
 
-function stationHash(code: string) {
-  const hash = code.startsWith("tmc-station:") ? "#station=" + code.slice(12) : new URL(code).hash;
-  expect(hash).toMatch(/^#station=/);
+function personalHash(code: string) {
+  const hash = code.startsWith("tmc1:") ? "#personal=" + code.slice(5) : new URL(code).hash;
+  expect(hash).toMatch(/^#personal=/);
   return hash;
 }
 
-test("approves a phone and scans the station QR to update both screens and payroll", async ({
+test("scans personal QR on a phone to update both screens and payroll automatically", async ({
   browser,
 }) => {
   test.skip(!adminPassword, "Set E2E_ADMIN_PASSWORD for a workplace test database.");
@@ -99,8 +96,13 @@ test("approves a phone and scans the station QR to update both screens and payro
   const employeeName = "Nguyễn Kiểm Thử";
   const employeeId = "NV-" + suffix.toUpperCase();
   const admin = await browser.newContext();
-  const employeePhone = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const employeePhone = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    userAgent:
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1",
+  });
   const employee = await browser.newContext({ viewport: { width: 420, height: 880 } });
+  const secondEmployee = await browser.newContext({ viewport: { width: 420, height: 880 } });
   const hr = await browser.newContext();
   try {
     const adminPage = await admin.newPage();
@@ -146,18 +148,22 @@ test("approves a phone and scans the station QR to update both screens and payro
     await expect(person.getByRole("combobox")).toHaveCount(0);
     await expect(person.getByText("Chi nhánh được phân công · Long An")).toBeVisible();
     await expect(person.getByRole("status")).toContainText("Chưa vào");
+    await expect(person.getByRole("heading", { name: "QR chấm công vào" })).toBeVisible();
     await person.getByText("Lịch sử đăng nhập", { exact: true }).click();
     await person.getByLabel("Tên thiết bị này").fill("Máy tính kiểm thử");
     await person.getByRole("button", { name: "Lưu tên thiết bị" }).click();
     await expect(person.getByText("Đã lưu tên cho thiết bị này.")).toBeVisible();
-    expect(
-      (await login(employeePhone.request, "employee-" + suffix, password + "-updated")).status(),
-    ).toBe(200);
     const phone = await employeePhone.newPage();
     await phone.goto(base + "/employee");
+    await signIn(phone, "employee-" + suffix, password + "-updated");
     await expect(phone.getByRole("heading", { name: "Quét QR chấm công" })).toBeVisible({
       timeout: 15_000,
     });
+    await expect(person.getByText("Đăng nhập điện thoại thành công")).toBeVisible({
+      timeout: 12_000,
+    });
+    await expect(person.getByText(/iPhone · Safari · \d{2}:\d{2}/)).toBeVisible();
+    await expect(phone.getByText("Đăng nhập điện thoại thành công")).toHaveCount(0);
     await phone.getByText("Lịch sử đăng nhập", { exact: true }).click();
     const desktopLogin = phone.getByRole("listitem").filter({ hasText: "Đang đăng nhập" });
     await expect(desktopLogin.getByText("Máy tính kiểm thử", { exact: true })).toBeVisible();
@@ -167,22 +173,8 @@ test("approves a phone and scans the station QR to update both screens and payro
     await expect(phone.getByText(/duyệt trình duyệt này/)).toBeVisible();
     const thisBrowser = phone.getByRole("listitem").filter({ hasText: "Trình duyệt này" });
     await expect(thisBrowser).toContainText("Chưa tin cậy");
-    const code = (await thisBrowser.getByText(/Mã [A-F0-9]{8}/).innerText()).match(
-      /Mã ([A-F0-9]{8})/,
-    )?.[1];
-    expect(code).toBeTruthy();
-    await person.getByRole("button", { name: "Cập nhật thiết bị" }).click();
-    await person.getByRole("button", { name: `Duyệt thiết bị ${code}` }).click();
-    await expect(person.getByRole("button", { name: `Gỡ tin cậy ${code}` })).toBeVisible();
-
-    await adminPage.getByRole("button", { name: "Trạm quét", exact: true }).click();
-    await adminPage
-      .getByRole("row")
-      .filter({ has: adminPage.getByText("LA-G01", { exact: true }) })
-      .getByRole("button", { name: "Hiện mã tại cổng" })
-      .click();
     const requests: string[] = [];
-    await phone.route("**/workplace/v1/me/check-in", async (route) => {
+    await phone.route("**/workplace/v1/me/check-in/personal", async (route) => {
       requests.push(route.request().postData() ?? "");
       if (requests.length !== 1) {
         await route.continue();
@@ -192,9 +184,8 @@ test("approves a phone and scans the station QR to update both screens and payro
       expect(response.status()).toBe(200);
       await route.abort("failed");
     });
-    const entryQr = await readQr(adminPage, "Mã QR chấm công tại cổng");
-    await phone.goto(base + "/employee" + stationHash(entryQr));
-    await phone.getByRole("button", { name: "Xác nhận chấm công" }).click();
+    const entryQr = await readQr(person, "Mã QR truy cập");
+    await phone.goto(base + "/employee" + personalHash(entryQr));
     await expect(phone.getByRole("alert")).toContainText("Chưa nhận được kết quả");
     await phone.getByRole("button", { name: "Kiểm tra lại" }).click();
     await expect(phone.getByText(/Đã ghi nhận giờ vào ·/)).toBeVisible();
@@ -202,22 +193,41 @@ test("approves a phone and scans the station QR to update both screens and payro
     expect(new Set(requests).size).toBe(1);
     await expect(person.getByRole("status")).toContainText("Đã ghi nhận giờ vào");
     await expect(person.getByText("Đã xác nhận chấm công")).toBeVisible();
-    await expect(person.getByRole("img", { name: "Mã QR truy cập" })).toHaveCount(0);
-
-    await adminPage.getByRole("button", { name: "Đóng mã QR" }).click();
-    await adminPage
-      .getByRole("row")
-      .filter({ has: adminPage.getByText("LA-G01-OUT", { exact: true }) })
-      .getByRole("button", { name: "Hiện mã tại cổng" })
-      .click();
-    const exitQr = await readQr(adminPage, "Mã QR chấm công tại cổng");
-    await phone.goto(base + "/employee" + stationHash(exitQr));
-    await phone.getByRole("button", { name: "Xác nhận chấm công" }).click();
+    await expect(person.getByRole("heading", { name: "QR chấm công ra" })).toBeVisible();
+    const exitQr = await readQr(person, "Mã QR truy cập");
+    expect(exitQr).not.toBe(entryQr);
+    await phone.goto(base + "/employee" + personalHash(exitQr));
     await expect(phone.getByText(/Đã ghi nhận giờ ra ·/)).toBeVisible();
     await expect(person.getByRole("status")).toContainText("Đã ghi nhận giờ ra");
     await expect(person.getByText("Đã kết thúc ngày công.", { exact: true })).toBeVisible();
+    await expect(person.getByRole("img", { name: "Mã QR truy cập" })).toHaveCount(0);
     await expect(person.getByRole("button", { name: /Mở QR/ })).toHaveCount(0);
     await expect(person.getByRole("heading", { name: "Quét QR chấm công" })).toHaveCount(0);
+
+    const secondName = "Nhân viên dùng chung điện thoại";
+    const secondUsername = "second-" + suffix;
+    await createAccount(admin.request, {
+      username: secondUsername,
+      password,
+      role: "EMPLOYEE",
+      employeeId: "NVS-" + suffix.toUpperCase(),
+      fullName: secondName,
+      siteId: "SITE-LA",
+      departmentId: "SAN-XUAT",
+      accessGroup: "STAFF",
+      shiftId: "STANDARD",
+    });
+    await activate(secondEmployee.request, secondUsername, password);
+    const secondDesktop = await secondEmployee.newPage();
+    await secondDesktop.goto(base + "/employee");
+    await phone.getByRole("button", { name: "Đăng xuất", exact: true }).click();
+    await expect(phone.getByRole("heading", { name: "Đăng nhập" })).toBeVisible();
+    await signIn(phone, secondUsername, password + "-updated");
+    await expect(phone.getByRole("heading", { name: secondName })).toBeVisible();
+    await phone.goto(
+      base + "/employee" + personalHash(await readQr(secondDesktop, "Mã QR truy cập")),
+    );
+    await expect(phone.getByText(/Đã ghi nhận giờ vào ·/)).toBeVisible();
 
     const payroll = await hr.newPage();
     await payroll.goto(base + "/attendance");
@@ -251,16 +261,31 @@ test("approves a phone and scans the station QR to update both screens and payro
     await expect(reportSite).toHaveValue("SITE-LA");
     const adminRow = adminPage.getByRole("row").filter({ hasText: employeeId });
     await expect(adminRow).toContainText("Long An");
+    await expect(
+      adminPage.getByRole("heading", { name: "Thiết bị chấm công trùng" }),
+    ).toBeVisible();
+    await expect(adminPage.getByText("1 cảnh báo trong bộ lọc này")).toBeVisible();
+    await adminPage.getByText(/Thiết bị [A-F0-9]{8} · 2 tài khoản/).click();
+    await expect(
+      adminPage.getByText(`${secondName} · ${secondUsername}`, { exact: true }),
+    ).toBeVisible();
     const downloaded = adminPage.waitForEvent("download", { timeout: 12000 });
     await adminPage.getByRole("button", { name: "Tải bảng tính (.xlsx)" }).click();
     expect((await downloaded).suggestedFilename()).toMatch(/-SITE-LA\.xlsx$/);
     await reportSite.selectOption("SITE-BD", { timeout: 7000 });
     await expect(adminRow).toHaveCount(0);
+    await expect(adminPage.getByText("0 cảnh báo trong bộ lọc này")).toBeVisible();
 
     await person.goto(base + "/gate");
-    await expect(person.getByRole("alert")).toContainText("Bảo vệ");
-    await expect(person.getByLabel("Chọn ảnh QR")).toHaveCount(0);
+    await expect(person).toHaveURL(/\/employee$/);
+    await expect(person.getByText("Đã kết thúc ngày công.", { exact: true })).toBeVisible();
   } finally {
-    await Promise.all([admin.close(), employeePhone.close(), employee.close(), hr.close()]);
+    await Promise.all([
+      admin.close(),
+      employeePhone.close(),
+      employee.close(),
+      secondEmployee.close(),
+      hr.close(),
+    ]);
   }
 });

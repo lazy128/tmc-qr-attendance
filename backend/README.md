@@ -17,8 +17,8 @@ Sao chép `.env.example` thành `.env`, điền thông tin bên dưới rồi ch
 | `TMC_DB_NAME`, `TMC_DB_USERNAME`, `TMC_DB_PASSWORD`, `TMC_POSTGRES_PORT` | Tên DB, tài khoản, mật khẩu và cổng PostgreSQL trên host. Tên mặc định `tmc_attendance`, user `tmc`, cổng `55432`. |
 | `tmc.edge.site`, `tmc.edge.station` | Nhà máy mặc định là `SITE-BD`, với `BD-G01` và `BD-G01-OUT`. Long An có `LA-G01` và `LA-G01-OUT`. |
 | `tmc.checkin.personal-self.max-per-day` | Hạn mức tự khai, mặc định 4 lượt hợp lệ mỗi nhân viên mỗi ngày công khi profile tự khai được bật. |
-| `tmc.qr.ttl-seconds` | JWT bảo vệ và kiosk đọc có hiệu lực 30 giây. |
-| `tmc.qr.personal-link-ttl-seconds`, `tmc.checkin.personal-self.enabled` | Link tự khai có hiệu lực 60 giây và tính năng tắt mặc định. Bật cho DB kiểm thử qua profile `workplace,personal-self-demo`. |
+| `tmc.qr.ttl-seconds` | JWT dùng trong luồng trạm có hiệu lực 30 giây. |
+| `tmc.qr.personal-link-ttl-seconds` | Link QR cá nhân có hiệu lực 60 giây. |
 | `tmc.attendance.pairs-per-day` | Số cặp vào/ra tối đa mỗi ngày công. Mặc định 1. |
 | `tmc.access.shift-grace-minutes`, `tmc.access.shift-late-grace-minutes` | Thời gian gia hạn của ca. Mặc định cho vào sớm 10 phút và ra muộn 30 phút. |
 | `tmc.qr.keystore` | Cấu hình PKCS#12 và mật khẩu `TMC_QR_KEYSTORE_PASSWORD` để giữ khóa ES256 qua lần khởi động lại. |
@@ -58,16 +58,12 @@ Mỗi dòng có khóa `employee_id` và `work_date`. `UPSERT` thay toàn bộ gi
 | `POST /auth/v1/login` | Kiểm tra BCrypt trong DB, cấp JWT phiên qua cookie HttpOnly. |
 | `GET /auth/v1/me`, `POST /auth/v1/password`, `POST /auth/v1/logout` | Đọc danh tính, đổi mật khẩu và kết thúc phiên trong DB. |
 | `GET /workplace/v1/me/employee`, `POST /workplace/v1/me/qr`, `GET /workplace/v1/me/attendance` | Lấy hồ sơ, cấp QR và xem trạng thái công của chính nhân viên trong phiên. |
-| `GET /workplace/v1/config` | Trả cờ tự khai cho giao diện. |
-| `POST /workplace/v1/stations/{id}/qr/{direction}` | Bảo vệ của trạm hoặc quản trị viên phát mã cổng 15 giây. Lưu audit `STATION_QR_ISSUED`, tối đa 30 lần/phút/tài khoản. |
+| `POST /workplace/v1/stations/{id}/qr/{direction}` | Quản trị viên phát mã cổng 15 giây. Lưu audit `STATION_QR_ISSUED`, tối đa 30 lần/phút/tài khoản. |
 | `POST /workplace/v1/me/check-in` | Xác thực thiết bị đã duyệt, chi nhánh và mã đã ký tại cổng. Lưu kênh `STATION_QR`. |
-| `POST /workplace/v1/me/check-in/personal` | Profile tự khai kiểm tra thiết bị và chủ mã rồi ghi `PERSONAL_SELF` với bằng chứng `SELF_REPORTED` để Nhân sự xem. Mỗi nhân viên mặc định có bốn lượt mỗi ngày công, API trả `429 PERSONAL_SELF_LIMIT` khi vượt. |
+| `POST /workplace/v1/me/check-in/personal` | Xác minh mã của nhân viên đang đăng nhập và ghi giờ trực tiếp qua kênh `PERSONAL_QR` với bằng chứng `PERSONAL_CHECK_IN`. |
 | `GET /workplace/v1/me/devices`, `PATCH /workplace/v1/me/devices/{reference}` | Xem thiết bị của tài khoản và duyệt hoặc gỡ qua trình duyệt tin cậy. Nhân sự và quản trị viên dùng `/workplace/v1/hr/employees/{employeeId}/devices`. |
-| `GET /workplace/v1/station` | Chỉ Bảo vệ, trả trạm đang hoạt động được gán. |
-| `POST /access/v1/verify` | Kiểm tra phiên Bảo vệ, trạm, JWT QR, quyền vào/ra và idempotency. `Idempotency-Key` trùng `eventId`. |
-| `GET /access/v1/scans/{id}` | Khôi phục kết quả theo mã lượt và trạm được gán. |
-| `GET /workplace/v1/me/check-in/status/{id}` | Nhân viên đọc kết quả lượt của mình từ trình duyệt tin cậy, kể cả khi QR đã hết hạn. |
-| `GET /gates/v1/incidents`, `POST /gates/v1/incidents/{id}/review` | Bảo vệ xem trạm được giao. Nhân sự và quản trị viên đối soát kèm lý do. |
+| `GET /workplace/v1/me/check-in/status/{id}` | Nhân viên đọc kết quả lượt cá nhân của mình, kể cả khi QR đã hết hạn. Lượt dùng mã tại cổng yêu cầu trình duyệt tin cậy. |
+| `GET /gates/v1/incidents`, `POST /gates/v1/incidents/{id}/review` | Nhân sự và quản trị viên đối soát kèm lý do. |
 | `GET/POST /workplace/v1/accounts`, `PATCH /workplace/v1/accounts/{username}` | Chỉ Quản trị viên, quản lý tài khoản và trạng thái. |
 | `GET/POST /admin/v1/stations`, `PATCH /admin/v1/stations/{id}` | Quản lý registry trạm, hướng, nhóm và giờ hoạt động. |
 | `GET /attendance/v1/timesheets?month=YYYY-MM` | Tra bảng công trong phạm vi của phiên. |

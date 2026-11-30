@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tmc.access.domain.AccessAttempt;
+import tmc.access.domain.AccessRequest.BrowserScan;
 import tmc.access.domain.CredentialChangedException;
 import tmc.access.domain.AccessStates.Reason;
 import tmc.access.domain.AccessStates.Channel;
@@ -59,6 +60,11 @@ public final class JdbcAttemptStore
 
   @Override
   public void persistPrepared(AccessAttempt attempt, String jti) {
+    persistPrepared(attempt, jti, null);
+  }
+
+  @Override
+  public void persistPrepared(AccessAttempt attempt, String jti, BrowserScan browserScan) {
     try {
       tx.executeWithoutResult(status -> {
         var conflict = jdbc.query("SELECT active, version FROM credential WHERE credential_id=? FOR UPDATE", row -> {
@@ -89,12 +95,19 @@ public final class JdbcAttemptStore
           if (denial != null) throw new AntiPassbackException(denial);
         }
         insertAttempt(attempt, jti);
+        if (browserScan != null) {
+          jdbc.update("UPDATE access_attempt SET scan_device_key=?, scan_work_date=? WHERE event_id=?",
+              browserScan.deviceKey(), browserScan.workDate(), attempt.eventId().value());
+        }
+        if (attempt.channel() == Channel.PERSONAL_QR) {
+          presence.recordedPersonal(attempt.siteId().value(), attempt.employeeId(), attempt.direction(), attempt.eventId().value());
+        }
         jdbc.update(
             "INSERT INTO edge_outbox(event_id, payload, status, attendance_status) VALUES(?,?, 'PENDING',?)",
             attempt.eventId().value(),
             outboxCodec.encode(attempt), attempt.attendanceGate() ? "PENDING" : "SKIPPED"
         );
-        if (selfReported) complete(attempt.eventId().value(), attempt);
+        if (selfReported || attempt.channel() == Channel.PERSONAL_QR) complete(attempt.eventId().value(), attempt);
         appendAuditRow("station", "ACCESS_ALLOW", attempt.eventId().value(), "ALLOW", attempt.correlationId(), attempt.receivedAt());
       });
     } catch (ReplayDetectedException replay) {
@@ -257,7 +270,8 @@ public final class JdbcAttemptStore
     return jdbc.query(
             "SELECT o.event_id FROM edge_outbox o JOIN access_attempt a ON a.event_id=o.event_id "
                 + "WHERE o.attendance_status='PENDING' AND a.attendance_gate=TRUE "
-                + "AND (a.command_state='ACKED' OR a.evidence IN ('SELF_REPORTED','MANUAL_PASSAGE') OR a.reason_code IN ('REPLAY','ANTI_PASSBACK')) "
+                + "AND (a.command_state='ACKED' OR a.evidence IN ('SELF_REPORTED','MANUAL_PASSAGE','PERSONAL_CHECK_IN') "
+                + "OR a.reason_code IN ('REPLAY','ANTI_PASSBACK','ALREADY_EXITED')) "
                 + "ORDER BY o.created_at LIMIT ?",
             (rs, row) -> rs.getString(1),
             limit
@@ -270,7 +284,8 @@ public final class JdbcAttemptStore
   public long pendingOutboxDepth(boolean centralEnabled) {
     return jdbc.queryForObject("""
         SELECT COUNT(*) FROM edge_outbox o JOIN access_attempt a ON a.event_id=o.event_id
-        WHERE (o.attendance_status='PENDING' AND (a.command_state IN ('SENT','UNKNOWN','ACKED') OR a.evidence IN ('SELF_REPORTED','MANUAL_PASSAGE')))
+        WHERE (o.attendance_status='PENDING' AND (a.command_state IN ('SENT','UNKNOWN','ACKED')
+           OR a.evidence IN ('SELF_REPORTED','MANUAL_PASSAGE','PERSONAL_CHECK_IN')))
            OR (? AND o.central_status='PENDING')
         """, Long.class, centralEnabled);
   }
@@ -319,7 +334,8 @@ public final class JdbcAttemptStore
   private boolean hasNewerPresence(AccessAttempt attempt) {
     return Boolean.TRUE.equals(jdbc.queryForObject("""
         SELECT EXISTS (SELECT 1 FROM access_attempt WHERE site_id=? AND employee_id=? AND attendance_gate=TRUE
-          AND event_id<>? AND scanned_at>=? AND (command_state IN ('SENT','UNKNOWN','ACKED') OR evidence='MANUAL_PASSAGE'))
+          AND event_id<>? AND scanned_at>=? AND (command_state IN ('SENT','UNKNOWN','ACKED')
+          OR evidence IN ('MANUAL_PASSAGE','PERSONAL_CHECK_IN')))
         OR EXISTS (SELECT 1 FROM employee_presence WHERE site_id=? AND employee_id=?
           AND evidence_quality='MANUAL_CORRECTION' AND updated_at>?)
         """, Boolean.class, attempt.siteId().value(), attempt.employeeId(), attempt.eventId().value(),

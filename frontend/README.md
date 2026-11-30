@@ -12,9 +12,11 @@ $env:VITE_EDGE_API_URL = '/edge-api'
 npm run dev -- --strictPort
 ```
 
-Mở [TMC Chấm công](http://localhost:5173). Các mục điều hướng xuất hiện theo quyền của tài khoản đang đăng nhập. `/employee` cấp QR cho chính người dùng. `/gate` xác minh tại trạm đã gán cho Bảo vệ. `/attendance` hiển thị bảng công theo phạm vi. `/stations` quản lý tài khoản và trạm.
+Mở [TMC Chấm công](http://localhost:5173). Các mục điều hướng xuất hiện theo quyền của tài khoản đang đăng nhập. `/employee` hiển thị QR cá nhân và tự gửi lượt chấm công khi mở liên kết QR. `/attendance` hiển thị bảng công theo phạm vi. `/stations` quản lý tài khoản và trạm.
 
 `TMC_DEV_PROXY_TARGET` mặc định là `http://127.0.0.1:8085`. Đặt `VITE_QR_SCAN_ORIGIN` khi màn hình hiển thị mã dùng localhost nhưng thiết bị quét mở liên kết qua LAN hoặc HTTPS. Triển khai qua proxy cùng origin và giữ cookie bảo mật. [Cách thiết lập bản nộp](../README.md#chạy-bản-nộp)
+
+Để cấu hình riêng cho buổi thử bằng điện thoại, đặt URL HTTPS mà điện thoại truy cập được trong `VITE_QR_SCAN_ORIGIN` ở `.env.phone.local` và khởi động frontend hiển thị QR với `--mode phone`. Cổng ghi trong URL phải đang phục vụ TMC và điện thoại phải tin cậy chứng chỉ HTTPS của cổng đó.
 
 ```powershell
 npm run typecheck

@@ -49,7 +49,7 @@ public final class IssueQrToken {
   }
 
   public IssuedToken issuePersonal(String credentialId, String deviceHash, Direction direction) {
-    return issue(credentialId, deviceHash, Objects.requireNonNull(direction), Channel.PERSONAL_AUDIENCE, personalTtl);
+    return issue(credentialId, deviceHash, Objects.requireNonNull(direction), Channel.ATTENDANCE_QR_AUDIENCE, personalTtl);
   }
 
   private IssuedToken issue(String credentialId, String deviceHash, Direction attendanceDirection,

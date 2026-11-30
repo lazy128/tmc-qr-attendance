@@ -58,8 +58,10 @@ export function StationCodePanel({ station, close }: { station: Station; close: 
         </label>
       )}
       <p className="workflow-qr-hint">
-        Nhân viên mở mục Quét QR chấm công trên điện thoại và quét mã này để ghi giờ{" "}
-        {direction === "ENTRY" ? "vào" : "ra"}.
+        {payload.startsWith("http")
+          ? "Nhân viên dùng Camera điện thoại hoặc mục Quét QR chấm công trong TMC."
+          : "Nhân viên mở mục Quét QR chấm công trong TMC để quét mã này."}{" "}
+        Lượt quét tại trạm này ghi giờ {direction === "ENTRY" ? "vào" : "ra"}.
       </p>
       {payload ? (
         <div className="workflow-qr">

@@ -1,10 +1,13 @@
 package tmc.shared.auth;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -65,7 +68,7 @@ public final class WorkplaceAccounts implements Identity, EmployeeDirectory {
     String username = rawUsername.toLowerCase(Locale.ROOT).strip();
     if (!username.matches("[a-z0-9][a-z0-9._-]{2,59}")) return Optional.empty();
     return tx.execute(status -> {
-      var authentication = jdbc.query("SELECT * FROM workplace_account WHERE username=? FOR UPDATE", rs -> {
+      var authentication = jdbc.query("SELECT * FROM workplace_account WHERE username=? AND role<>'GUARD' FOR UPDATE", rs -> {
         if (!rs.next()) return null;
         return new LoginRecord(rs.getString("password_hash"), rs.getBoolean("enabled"), rs.getInt("failed_attempts"),
             rs.getObject("locked_until", OffsetDateTime.class), rs.getInt("security_version"),
@@ -107,7 +110,7 @@ public final class WorkplaceAccounts implements Identity, EmployeeDirectory {
     var now = clock.now();
     return tokens.verify(authorization, now).flatMap(token -> jdbc.query(ACCOUNT_COLUMNS + """
         JOIN workplace_session s ON s.username=a.username AND s.security_version=a.security_version
-        WHERE a.username=? AND s.session_id=? AND s.expires_at>? AND a.enabled=TRUE
+        WHERE a.username=? AND s.session_id=? AND s.expires_at>? AND a.enabled=TRUE AND a.role<>'GUARD'
         """, ACCOUNT, token.username(), token.id(), utc(now)).stream().findFirst());
   }
 
@@ -189,6 +192,24 @@ public final class WorkplaceAccounts implements Identity, EmployeeDirectory {
           WHERE s.session_id=? AND a.username=? AND s.expires_at>? AND a.enabled=TRUE
             AND a.change_required=FALSE AND d.device_id=? AND d.trusted=TRUE)
         """, Boolean.class, token.id(), token.username(), utc(now), deviceId))).orElse(false);
+  }
+
+  public Optional<String> scanDeviceKey(String authorization, String deviceId) {
+    if (deviceId == null || deviceId.length() != 36) return Optional.empty();
+    return tokens.verify(authorization, clock.now()).flatMap(token -> jdbc.query("""
+        SELECT device_id FROM workplace_login_history
+        WHERE session_id=? AND username=? AND device_id=?
+        """, row -> row.next() ? Optional.of(hashDeviceId(row.getString(1))) : Optional.empty(),
+        token.id(), token.username(), deviceId));
+  }
+
+  private static String hashDeviceId(String deviceId) {
+    try {
+      return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+          .digest(deviceId.getBytes(StandardCharsets.UTF_8)));
+    } catch (NoSuchAlgorithmException unavailable) {
+      throw new IllegalStateException("SHA-256 is unavailable", unavailable);
+    }
   }
 
   public Optional<String> employeeUsername(String employeeId) {

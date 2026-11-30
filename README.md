@@ -29,29 +29,24 @@ $env:TMC_DEV_PROXY_TARGET = 'http://127.0.0.1:8085'
 npm run dev -- --strictPort
 ~~~
 
-Mở [TMC Chấm công](http://localhost:5173). Đăng nhập bằng tài khoản quản trị và đổi mật khẩu tạm. Trong **Quản trị**, chọn nhà máy để tạo nhân viên và gán bảo vệ vào trạm. Bình Dương dùng `BD-G01` và `BD-G01-OUT`. Long An dùng `LA-G01` và `LA-G01-OUT`. Mỗi tài khoản đổi mật khẩu ở lần đầu đăng nhập.
+Mở [TMC Chấm công](http://localhost:5173). Đăng nhập bằng tài khoản quản trị và đổi mật khẩu tạm. Trong **Quản trị**, chọn nhà máy để tạo nhân viên. Mỗi tài khoản đổi mật khẩu ở lần đầu đăng nhập.
 
 | Vai trò | Màn hình và quyền |
 | --- | --- |
-| Nhân viên | Quét QR tại cổng, hiện QR cho bảo vệ khi cần và xem bảng công của mình. |
+| Nhân viên | Tự quét QR cá nhân để ghi giờ vào/ra và xem bảng công của mình. |
 | Quản lý | Chấm công cá nhân và xem bảng công trong cùng bộ phận, nhà máy. |
-| Bảo vệ | Hiện QR cho nhân viên quét hoặc quét mã cá nhân tại đúng trạm được gán. |
 | Nhân sự | Xem bảng công, bổ sung giờ ra kèm lý do và xuất CSV hoặc XLSX theo tháng. |
 | Quản trị viên | Quản lý tài khoản và trạm theo nhà máy. Dùng **Bảng công & Excel** để xem, bổ sung giờ ra và tải Excel hoặc CSV theo bộ lọc. |
 
 ### Chấm công tại Bình Dương và Long An
 
-Nhân viên đăng nhập trên điện thoại và vào **Chấm công cá nhân → Quét QR chấm công**. Quét mã đang hiển thị tại cổng vào của chi nhánh được phân công. Nếu dùng Camera của điện thoại để mở liên kết, bấm **Xác nhận chấm công**. Khi lượt được ghi, trang đang mở trên máy tính cũng tự cập nhật. Cuối ca, quét mã tại cổng ra. Sau khi đủ số cặp vào/ra của ngày công, màn hình hiển thị **Đã kết thúc ngày công**.
+Mở **Chấm công cá nhân** trên máy tính tin cậy để thấy QR vào. Dùng Camera điện thoại quét mã rồi mở liên kết bằng cùng tài khoản TMC. Hệ thống tự ghi giờ vào bảng công. Máy tính tự hiện QR ra cho lượt tiếp theo. Khi đủ số cặp vào/ra, mã ẩn và tự hiện lại khi sang ngày công mới. Mỗi mã có hiệu lực 60 giây và tự làm mới.
 
-Bảo vệ mở mã tại trạm được giao. Quản trị viên có thể vào **Quản trị → Trạm quét → Hiện mã tại cổng**. Mã tại cổng có hiệu lực 15 giây, làm mới mỗi 5 giây và xác định chi nhánh, trạm và hướng. Mỗi nhân viên chỉ dùng cùng một mã cổng cho một lượt. Một ảnh mã cổng vẫn có thể bị chuyển cho người khác trong 15 giây.
+Trình duyệt đăng nhập đầu tiên được tin cậy để hiển thị QR. Điện thoại chỉ cần đăng nhập cùng tài khoản để quét QR cá nhân. Muốn hiển thị QR trên một trình duyệt mới, duyệt trình duyệt đó trong **Thiết bị chấm công**. Mỗi tài khoản có tối đa ba thiết bị tin cậy.
 
-Khi bảo vệ trực tiếp xác minh người tại cổng, nhân viên chọn **Mở QR cho bảo vệ quét**. Mã này có hiệu lực 30 giây. Trạm của bảo vệ xác định hướng vào hoặc ra.
+Quản trị viên vẫn có thể phát mã dùng chung ở **Quản trị → Trạm quét → Hiện mã tại cổng**. Mã có hiệu lực 15 giây và xác định chi nhánh, trạm và hướng.
 
-Trình duyệt đăng nhập đầu tiên được tin cậy. Trên thiết bị mới, đăng nhập rồi xem mã thiết bị trong **Thiết bị chấm công**. Dùng một thiết bị đã tin cậy để duyệt mã đó, hoặc nhờ Nhân sự chọn nhân viên trong **Bảng công theo ngày** rồi duyệt. Mỗi tài khoản có tối đa ba thiết bị tin cậy.
-
-Ngày công được xác định theo ca của nhân viên, gồm thời gian đến sớm và ra muộn. Mốc 06:00 dùng khi lượt quét nằm ngoài cửa sổ ca. Mặc định mỗi ngày công có một cặp giờ vào/ra. Dữ liệu thiếu giờ ra của ca trước còn trong bảng công để Nhân sự đối chiếu.
-
-Tự khai bằng QR cá nhân tắt mặc định. Khi chạy riêng với profile `workplace,personal-self-demo`, mã tự khai có hiệu lực 60 giây và gửi lượt cho Nhân sự xem xét. Lượt tự khai không mở cổng và không cộng giờ công. Mỗi nhân viên mặc định có bốn lượt tự khai trong một ngày công. Gửi lại cùng lượt không dùng thêm hạn mức. Chi tiết về các kênh và giới hạn xác minh có trong [ADR về QR tại cổng](docs/adr/ADR-001-station-qr-presence.md).
+Ngày công được xác định theo ca của nhân viên, gồm thời gian đến sớm và ra muộn. Mốc 06:00 dùng khi lượt quét nằm ngoài cửa sổ ca. Mặc định mỗi ngày công có một cặp giờ vào/ra. Lượt quét trùng giữ nguyên giờ đã ghi. Dữ liệu thiếu giờ ra của ca trước còn trong bảng công để Nhân sự đối chiếu.
 
 - Với HTTPS, cấu hình chứng chỉ thông qua `TMC_DEV_HTTPS_CERT` và `TMC_DEV_HTTPS_KEY`, rồi để cookie ở chế độ bảo mật mặc định. Thiết bị quét phải tin cậy chứng chỉ. Dùng `npm run dev -- --host 0.0.0.0 --strictPort` để mở ứng dụng trong mạng nội bộ.
 - Khi kiểm tra qua Wi‑Fi riêng với HTTP, thêm origin theo IP LAN vào `TMC_CORS_ORIGINS` và đặt `TMC_SESSION_SECURE=false` trong `backend/.env`. Trình duyệt trên điện thoại có thể **Chụp mã QR** hoặc mở liên kết đọc bởi Camera. `VITE_QR_SCAN_ORIGIN` đặt cùng địa chỉ nếu màn hình nhân viên được mở qua localhost.
@@ -63,10 +58,10 @@ Trong **Lịch sử đăng nhập**, đặt tên thiết bị trên từng trìn
 
 ### Xử lý sự cố và kiểm soát dữ liệu
 
-- **Mất mạng.** Trạm hiển thị lượt chờ. Khi kết nối lại, Kiosk gửi đúng dữ liệu với cùng `eventId`, kể cả khi phản hồi đầu tiên bị mất. Nếu tải lại trang, chỉ mã lượt được giữ trong phiên tab để tra kết quả đã lưu. Trường hợp máy chủ chưa nhận mã trước khi hết hạn, bảo vệ quét mã mới. Giờ công dùng giờ Edge nhận lượt.
-- **Cổng không phản hồi.** Sau 120 giây, lượt chờ chuyển sang danh sách đối soát để bảo vệ theo dõi và Nhân sự xác minh. Nhân viên có thể quét mới. Chỉ xác nhận đã qua cổng của Nhân sự mới bổ sung giờ công cho lượt đã hết hạn.
+- **Mất mạng.** Nhân viên bấm **Kiểm tra lại** để gửi lại cùng mã và nhận kết quả đã lưu. Trường hợp máy chủ chưa nhận mã trước khi hết hạn, quét mã mới. Giờ công dùng giờ Edge nhận lượt.
+- **Cổng không phản hồi.** Với luồng mã tại cổng, sau 120 giây lượt chờ chuyển sang danh sách đối soát để Nhân sự xác minh.
 - **Quét đồng thời.** Các trạm gửi độc lập. DB giữ kết quả theo `eventId`, chặn dùng lại JWT theo `(site_id, jti)`, khóa theo thông tin xác thực khi ghi và kiểm tra lại trạng thái vào/ra trước khi chốt. Một lượt có thể được gửi lại nhiều lần nhưng chỉ được ghi một lần.
-- **Đúng nhân viên.** Lượt tự quét lấy danh tính từ tài khoản trên điện thoại và kiểm tra chữ ký QR của cổng. Với lượt quét mã cá nhân, API kiểm tra vai trò bảo vệ và trạm được giao. Kiosk hiện tên nhân viên để đối chiếu tại cổng.
+- **Đúng nhân viên.** Edge đối chiếu chữ ký, hướng vào/ra, thời hạn, ngày công và tài khoản trên điện thoại với QR cá nhân.
 - **JWT.** Phiên đăng nhập dùng JWT HS256 trong cookie `HttpOnly`, `SameSite=Strict` và mặc định `Secure`. DB kiểm tra phiên còn hiệu lực. Đổi mật khẩu, đặt lại mật khẩu và khóa tài khoản thu hồi các phiên liên quan. Mật khẩu được lưu dưới dạng BCrypt. QR cá nhân dùng JWT ES256 và phiên bản thẻ. QR cổng dùng JWT HS256 với khóa dẫn xuất và loại token riêng.
 - **Lô lương.** Trong Bảng công, Nhân sự chốt lô CSV đầu tiên và tải lại từ lịch sử. Lượt đồng bộ hoặc hiệu chỉnh đến sau tạo lô bổ sung cho cùng tháng. Lô bổ sung giữ nguyên bản đã chốt và chỉ chứa các dòng thay đổi.
 - **DB.** PostgreSQL trong Docker lưu hồ sơ, tài khoản, phiên, trạm, lượt quét, chấm công và nhật ký trong volume `postgres-data`. TablePlus kết nối qua loopback. Volume `workplace-exports` giữ bảng tính. H2 vẫn dùng cho các bài kiểm thử và cấu hình Edge cũ.
@@ -236,7 +231,7 @@ flowchart LR
 
 | Instance | Vai trò lúc chạy |
 | --- | --- |
-| `station`, `edge` | Trạm gửi JWT phiên cùng QR. Edge đối chiếu quyền của bảo vệ với trạm và lưu quyết định. |
+| `station`, `edge` | Edge dùng cấu hình trạm để đối chiếu chi nhánh và hướng chấm công. |
 | `recorder`, `local` | Adapter xác nhận ghi nhận phần mềm. DB lưu tài khoản, phiên, hồ sơ, trạng thái Access, outbox và attendance. |
 | `attJob`, `att` | Worker poll kết quả ACKED. Consumer áp dụng eligibility và ghi bản ghi. |
 | `syncJob`, `central` | Worker tùy chọn gửi batch. Receiver demo xử lý và chống trùng trong bộ nhớ. |

@@ -29,7 +29,7 @@ public final class GateCommandStep implements VerificationStep {
 
   @Override
   public boolean applies(AccessRequest request) {
-    return request.channel() != Channel.PERSONAL_SELF;
+    return request.channel() != Channel.PERSONAL_SELF && request.channel() != Channel.PERSONAL_QR;
   }
 
   @Override

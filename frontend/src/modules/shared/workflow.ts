@@ -42,19 +42,20 @@ export type BrowserDevice = {
 };
 export type DeviceList = { canManage: boolean; devices: BrowserDevice[] };
 export type StationCode = { code: string; expiresAt: string };
+export type EmployeeLogin = {
+  signedInAt: string;
+  deviceLabel: string;
+  deviceName: string | null;
+  deviceCode: string | null;
+  clientIp: string | null;
+  current: boolean;
+  active: boolean;
+};
 export type EmployeeActivity = {
   employeeId: string;
   otherSessions: number;
   currentDeviceName: string | null;
-  recentLogins: {
-    signedInAt: string;
-    deviceLabel: string;
-    deviceName: string | null;
-    deviceCode: string | null;
-    clientIp: string | null;
-    current: boolean;
-    active: boolean;
-  }[];
+  recentLogins: EmployeeLogin[];
   scans: {
     eventId: string;
     scannedAt: string;
@@ -79,7 +80,7 @@ export type Station = {
     closesAt?: string | null;
   };
 };
-export type Role = "EMPLOYEE" | "MANAGER" | "HR" | "GUARD" | "ADMIN";
+export type Role = "EMPLOYEE" | "MANAGER" | "HR" | "ADMIN";
 export type Account = {
   username: string;
   displayName: string;
@@ -106,6 +107,17 @@ export type ScanDetail = {
   command: string;
   evidence: string | null;
   direction: string;
+  scannedAt: string;
+};
+export type SharedDeviceScan = {
+  eventId: string;
+  deviceKey: string;
+  workDate: string;
+  employeeId: string;
+  employeeName: string | null;
+  username: string | null;
+  siteId: string;
+  direction: Direction;
   scannedAt: string;
 };
 const sheets = "/attendance/v1/timesheets";
@@ -147,8 +159,6 @@ function devicePath(employeeId?: string) {
 }
 
 export const workflow = {
-  config: (signal: AbortSignal) =>
-    request<{ personalSelfEnabled: boolean }>("/workplace/v1/config", { signal }),
   devices: (signal: AbortSignal, employeeId?: string) =>
     request<DeviceList>(devicePath(employeeId), { signal }),
   changeDevice: (reference: string, trusted: boolean, employeeId?: string) =>
@@ -157,17 +167,15 @@ export const workflow = {
       body: JSON.stringify({ trusted }),
     }),
   employee: (signal: AbortSignal) => request<Employee>("/workplace/v1/me/employee", { signal }),
-  pass: (signal: AbortSignal, direction?: Direction) =>
+  pass: (signal: AbortSignal) =>
     request<Pass>("/workplace/v1/me/qr", {
       method: "POST",
       signal,
-      ...(direction ? { body: JSON.stringify({ direction }) } : {}),
     }),
   attendance: (signal: AbortSignal) =>
     request<AttendanceStatus>("/workplace/v1/me/attendance", { signal }),
   activity: (signal: AbortSignal) =>
     request<EmployeeActivity>("/workplace/v1/me/activity", { signal }),
-  station: (signal: AbortSignal) => request<Station>("/workplace/v1/station", { signal }),
   stationCode: (stationId: string, direction: Direction, signal: AbortSignal) =>
     request<StationCode>(
       `/workplace/v1/stations/${encodeURIComponent(stationId)}/qr/${direction}`,
@@ -208,6 +216,11 @@ export const workflow = {
     ),
   rows: (month: string, employeeId: string, signal: AbortSignal, siteId = "") =>
     request<Timesheet[]>(`${sheets}?${timesheetQuery(month, siteId, employeeId)}`, { signal }),
+  sharedScanDevices: (month: string, siteId: string, employeeId: string, signal: AbortSignal) =>
+    request<SharedDeviceScan[]>(
+      `/workplace/v1/admin/shared-scan-devices?${timesheetQuery(month, siteId, employeeId)}`,
+      { signal },
+    ),
   roster: (signal: AbortSignal, siteId = "") =>
     request<{ employeeId: string; employeeName: string }[]>(
       `${sheets}/employees${siteId ? `?siteId=${encodeURIComponent(siteId)}` : ""}`,
@@ -256,7 +269,6 @@ export const roleLabel: Record<Role, string> = {
   EMPLOYEE: "Nhân viên",
   MANAGER: "Quản lý",
   HR: "Nhân sự",
-  GUARD: "Bảo vệ",
   ADMIN: "Quản trị viên",
 };
 

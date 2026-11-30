@@ -28,7 +28,6 @@ export function AppPage({ title, children }: { title: string; children: ReactNod
             {!account.changeRequired && (
               <>
                 {account.employeeId && <Link to="/employee">Chấm công cá nhân</Link>}
-                {account.role === "GUARD" && <Link to="/gate">Trạm quét</Link>}
                 {(account.employeeId || canManageTimesheets(account.role)) && (
                   <Link to="/attendance">
                     {canManageTimesheets(account.role) ? "Bảng công & Excel" : "Bảng công"}

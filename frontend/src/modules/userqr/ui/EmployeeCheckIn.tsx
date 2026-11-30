@@ -9,6 +9,15 @@ import { displayTime, workflow, type StationCheckIn } from "../../shared/workflo
 
 type CheckInRequest = CheckInCode | { kind: "status"; code: string };
 
+function recorded(result: StationCheckIn) {
+  return (
+    result.decision === "ALLOW" &&
+    (result.command === "ACKED" ||
+      result.evidence === "MANUAL_PASSAGE" ||
+      result.evidence === "PERSONAL_CHECK_IN")
+  );
+}
+
 function outcome(result: StationCheckIn) {
   if (result.evidence === "SELF_REPORTED") {
     return `Đã gửi giờ ${result.direction === "ENTRY" ? "vào" : "ra"} để Nhân sự duyệt.`;
@@ -17,16 +26,12 @@ function outcome(result: StationCheckIn) {
   if (result.command === "SENT" || result.command === "UNKNOWN") {
     return "Lượt chấm công đang chờ kết quả. Bấm Kiểm tra lại để xem trạng thái.";
   }
-  if (result.command === "FAILED")
-    return "Cổng chưa xác nhận lượt này. Hãy hỏi bảo vệ rồi quét mã mới.";
+  if (result.command === "FAILED") return "Cổng chưa xác nhận lượt này. Hãy quét mã mới.";
   if (result.evidence === "MANUAL_NO_PASSAGE") return "Nhân sự xác nhận lượt này chưa qua cổng.";
   if (result.command === "EXPIRED" && result.evidence !== "MANUAL_PASSAGE") {
     return "Lượt này đã chuyển cho Nhân sự đối soát. Bạn có thể quét mã mới.";
   }
-  if (
-    result.decision === "ALLOW" &&
-    (result.command === "ACKED" || result.evidence === "MANUAL_PASSAGE")
-  ) {
+  if (recorded(result)) {
     return `Đã ghi nhận giờ ${result.direction === "ENTRY" ? "vào" : "ra"} · ${displayTime(result.scannedAt)}`;
   }
   if (result.reasonCode === "ANTI_PASSBACK") {
@@ -34,6 +39,8 @@ function outcome(result: StationCheckIn) {
       ? "Bạn đã có giờ vào."
       : "Chưa có giờ vào phù hợp để ghi giờ ra.";
   }
+  if (result.reasonCode === "ALREADY_EXITED")
+    return "Giờ ra đã được ghi nhận. Lượt quét này không tính thêm.";
   if (result.reasonCode === "OUTSIDE_SHIFT") return "Lượt quét ngoài khung giờ quy định.";
   if (result.reasonCode === "SHIFT_COMPLETED") return "Ngày công đã kết thúc.";
   return "Chưa thể ghi nhận lượt chấm công. Kiểm tra cổng và thử lại.";
@@ -42,14 +49,12 @@ function outcome(result: StationCheckIn) {
 export function EmployeeCheckIn({
   linkedCode,
   confirmationView,
-  personalSelfEnabled,
   finished,
   clearLink,
   onRecorded,
 }: {
   linkedCode: CheckInCode | null;
   confirmationView: boolean;
-  personalSelfEnabled: boolean | null;
   finished: boolean;
   clearLink: () => void;
   onRecorded: () => void;
@@ -67,17 +72,13 @@ export function EmployeeCheckIn({
 
   const confirmPersonal = useEffectEvent((scan: CheckInCode) => void submit(scan));
   useEffect(() => {
-    if (linkedCode?.kind !== "personal" || personalSelfEnabled !== true) return;
+    if (linkedCode?.kind !== "personal") return;
     const timer = window.setTimeout(() => confirmPersonal(linkedCode), 0);
     return () => window.clearTimeout(timer);
-  }, [linkedCode, personalSelfEnabled]);
+  }, [linkedCode]);
 
   async function submit(scan: CheckInRequest) {
     if (request.current) return;
-    if (scan.kind === "personal" && personalSelfEnabled !== true) {
-      setError("Hãy quét mã QR được hiển thị tại cổng.");
-      return;
-    }
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
@@ -105,11 +106,7 @@ export function EmployeeCheckIn({
           response.evidence !== "MANUAL_NO_PASSAGE");
       if (pending)
         setRetryCode(response.eventId ? { kind: "status", code: response.eventId } : scan);
-      if (
-        response.decision === "ALLOW" &&
-        (response.command === "ACKED" || response.evidence === "MANUAL_PASSAGE")
-      )
-        onRecorded();
+      if (recorded(response)) onRecorded();
     } catch (cause) {
       if (controller.signal.aborted) return;
       if (!(cause instanceof ApiRequestError) || cause.retryable) {
@@ -152,15 +149,12 @@ export function EmployeeCheckIn({
   return (
     <section className="workflow-card workflow-pass grid gap-3">
       <h2>{confirmationView ? "Xác nhận chấm công" : "Quét QR chấm công"}</h2>
-      {linkedCode?.kind === "personal" && personalSelfEnabled === false && (
-        <p role="alert">Tự khai qua QR cá nhân hiện đang tắt. Hãy quét mã tại cổng.</p>
-      )}
       {finished && !busy && !result && !error && <p>Đã kết thúc ngày công.</p>}
       {!finished &&
         (linkedCode?.kind === "station" ? (
           <p>Đã đọc mã tại cổng. Bấm Xác nhận chấm công để ghi giờ vào hoặc ra.</p>
         ) : (
-          !confirmationView && <p>Dùng camera điện thoại để quét mã đang hiển thị tại cổng.</p>
+          !confirmationView && <p>Dùng camera điện thoại để quét QR chấm công của bạn.</p>
         ))}
       {!finished && camera && (
         <div className="workflow-camera">
@@ -176,12 +170,7 @@ export function EmployeeCheckIn({
       )}
       {busy && <p role="status">Đang ghi nhận lượt chấm công…</p>}
       {result && (
-        <p
-          className={
-            result.decision === "ALLOW" && result.command === "ACKED" ? "workflow-today" : undefined
-          }
-          role="status"
-        >
+        <p className={recorded(result) ? "workflow-today" : undefined} role="status">
           {outcome(result)}
         </p>
       )}

@@ -1,29 +1,27 @@
-const gatePath = "/gate";
-const fragmentPrefix = "#qr=";
 const checkInPath = "/employee";
 const stationFragment = "#station=";
 const personalFragment = "#personal=";
 
 function phoneQrLink(path: string, fragment: string, origin: string) {
-  try {
-    const link = new URL(path, import.meta.env["VITE_QR_SCAN_ORIGIN"] || origin);
-    const loopback = /^(localhost|.*\.localhost|127\..*|\[::1\])$/.test(link.hostname);
-    if (!loopback && (link.protocol === "http:" || link.protocol === "https:")) {
+  for (const base of [import.meta.env["VITE_QR_SCAN_ORIGIN"], origin]) {
+    if (!base) continue;
+    try {
+      const link = new URL(path, base);
+      const localOnly = /^(localhost|.*\.localhost|127\..*|0\.0\.0\.0|\[::1?\])$/.test(
+        link.hostname.replace(/\.$/, ""),
+      );
+      if (localOnly || (link.protocol !== "http:" && link.protocol !== "https:")) continue;
       link.hash = fragment;
       return link.href;
+    } catch {
+      // Try the current page when the configured scan address is invalid.
     }
-  } catch {
-    // The kiosk can still read a QR without a reachable browser origin.
   }
   return undefined;
 }
 
 export function employeeQrPayload(token: string, origin: string) {
   return phoneQrLink(checkInPath, personalFragment + token, origin) ?? `tmc1:${token}`;
-}
-
-export function guardQrPayload(token: string, origin: string) {
-  return phoneQrLink(gatePath, fragmentPrefix + token, origin) ?? `tmc1:${token}`;
 }
 
 export function stationQrPayload(code: string, origin: string) {
@@ -41,10 +39,6 @@ function fromQrLink(code: string, path: string, fragment: string) {
     // A malformed URL is handled by token validation.
   }
   return undefined;
-}
-
-export function tokenFromQrLink(code: string) {
-  return fromQrLink(code, gatePath, fragmentPrefix);
 }
 
 export function personalTokenFromQr(code: string) {

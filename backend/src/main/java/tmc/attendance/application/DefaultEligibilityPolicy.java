@@ -7,6 +7,7 @@ public final class DefaultEligibilityPolicy implements EligibilityPolicy {
   @Override
   public boolean eligible(AttendanceEvent event) {
     return "MANUAL_PASSAGE".equals(event.evidence())
+        || "PERSONAL_CHECK_IN".equals(event.evidence())
         || ("ACKED".equals(event.command()) && !"SELF_REPORTED".equals(event.evidence()));
   }
 

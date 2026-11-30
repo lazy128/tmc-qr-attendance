@@ -61,7 +61,6 @@ public class WorkplaceController {
   private final boolean secureCookie;
   private final boolean trustLoopbackProxy;
   private final InetAddress trustedProxyIp;
-  private final boolean personalSelfEnabled;
   private final int pairsPerDay;
 
   public WorkplaceController(WorkplaceAccounts accounts, CredentialReader credentials, IssueQrToken issue,
@@ -70,7 +69,6 @@ public class WorkplaceController {
       AuditWriter audit, ClockProvider clock, @Value("${tmc.accounts.cookie-secure:true}") boolean secureCookie,
       @Value("${tmc.accounts.trust-loopback-proxy:false}") boolean trustLoopbackProxy,
       @Value("${tmc.accounts.trusted-proxy-ip:}") String trustedProxyIp,
-      @Value("${tmc.checkin.personal-self.enabled:false}") boolean personalSelfEnabled,
       @Value("${tmc.attendance.pairs-per-day:1}") int pairsPerDay) {
     this.accounts = accounts;
     this.credentials = credentials;
@@ -87,7 +85,6 @@ public class WorkplaceController {
     if (!trustedProxyIp.isBlank() && this.trustedProxyIp == null) {
       throw new IllegalArgumentException("TMC_TRUSTED_PROXY_IP must be an IP address");
     }
-    this.personalSelfEnabled = personalSelfEnabled;
     this.pairsPerDay = pairsPerDay;
   }
 
@@ -170,11 +167,6 @@ public class WorkplaceController {
         login.currentDeviceName(), scans));
   }
 
-  @GetMapping("/workplace/v1/config")
-  public ResponseEntity<Config> config() {
-    return noStore().body(new Config(personalSelfEnabled));
-  }
-
   @GetMapping("/workplace/v1/me/devices")
   public ResponseEntity<DeviceList> myDevices(@RequestHeader(value = AUTH, required = false) String auth,
       @CookieValue(value = DEVICE_COOKIE, required = false) String device) {
@@ -223,15 +215,17 @@ public class WorkplaceController {
 
   @PostMapping("/workplace/v1/me/qr")
   public ResponseEntity<?> qr(@RequestHeader(value = AUTH, required = false) String auth,
-      @RequestBody(required = false) QrRequest body) {
+      @CookieValue(value = DEVICE_COOKIE, required = false) String device) {
     var actor = active(auth);
     var employee = employee(actor);
-    var direction = body == null ? null : body.direction();
-    if (direction != null && !personalSelfEnabled) return ResponseEntity.notFound().build();
     var attendance = attendanceFor(employee.id(), clock.now());
     if ("LEFT".equals(attendance.status())) {
       return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError("SHIFT_COMPLETED",
           "Ngày công đã kết thúc. Mã QR mới sẽ có ở ngày công tiếp theo.", CorrelationIdFilter.currentId(), false));
+    }
+    if (!accounts.trustedDevice(auth, device)) {
+      return ResponseEntity.status(HttpStatus.FORBIDDEN).body(new ApiError("DEVICE_NOT_TRUSTED",
+          "Mở trang này trên thiết bị đã tin cậy để hiển thị QR chấm công.", CorrelationIdFilter.currentId(), false));
     }
     String id = accounts.credentialId(employee.id()).orElseThrow();
     var credential = credentials.getCredential(id).orElseThrow();
@@ -239,8 +233,8 @@ public class WorkplaceController {
       return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError("REVOKED", "Thẻ đã thu hồi",
           CorrelationIdFilter.currentId(), false));
     }
-    var token = direction == null ? issue.issue(id, credential.deviceHash())
-        : issue.issuePersonal(id, credential.deviceHash(), direction);
+    var direction = "IN_SHIFT".equals(attendance.status()) ? Direction.EXIT : Direction.ENTRY;
+    var token = issue.issuePersonal(id, credential.deviceHash(), direction);
     // A request racing with session revocation must not return a newly rotated credential.
     active(auth);
     audit(actor.username(), "QR_ISSUE", id);
@@ -248,18 +242,10 @@ public class WorkplaceController {
         attendance.lastEntry(), attendance.lastExit(), attendance.workDate()));
   }
 
-  @GetMapping("/workplace/v1/station")
-  public ResponseEntity<JdbcStationRegistry.Station> station(@RequestHeader(value = AUTH, required = false) String auth) {
-    var actor = active(auth);
-    if (actor.role() != Role.GUARD) throw forbidden();
-    return noStore().body(stations.find(actor.stationId()).filter(station -> station.status() == JdbcStationRegistry.Status.ACTIVE)
-        .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Trạm được giao hiện không hoạt động.")));
-  }
-
   @GetMapping("/workplace/v1/accounts")
   public ResponseEntity<List<Account>> accounts(@RequestHeader(value = AUTH, required = false) String auth) {
     administrator(auth);
-    return noStore().body(accounts.accounts());
+    return noStore().body(accounts.accounts().stream().filter(account -> account.role() != Role.GUARD).toList());
   }
 
   @PostMapping("/workplace/v1/accounts")
@@ -271,8 +257,8 @@ public class WorkplaceController {
         && !stations.supports(body.siteId())) {
       throw new IllegalArgumentException("Chọn Bình Dương hoặc Long An cho nhân viên.");
     }
-    if (body.role() == Role.GUARD && (body.stationId() == null || stations.find(body.stationId()).isEmpty())) {
-      throw new IllegalArgumentException("Chọn trạm thuộc nhà máy được quản lý.");
+    if (body.role() == Role.GUARD) {
+      throw new IllegalArgumentException("Vai trò này đã ngừng sử dụng.");
     }
     try {
       var created = accounts.create(body);
@@ -380,10 +366,8 @@ public class WorkplaceController {
 
   public record Login(String username, String password) {}
   public record DeviceName(String name) {}
-  public record Config(boolean personalSelfEnabled) {}
   public record DeviceTrust(boolean trusted) {}
   public record DeviceList(boolean canManage, List<WorkplaceAccounts.BrowserDevice> devices) {}
-  public record QrRequest(Direction direction) {}
   public record Password(String current, String replacement) {}
   public record AccountUpdate(Boolean enabled, String password) {}
   public record ClosedSessions(int closed) {}

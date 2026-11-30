@@ -49,7 +49,8 @@ public record AccessAttempt(
   }
 
   public boolean duplicateScan() {
-    return attendanceGate && employeeId != null && (reasonCode == Reason.REPLAY || reasonCode == Reason.ANTI_PASSBACK);
+    return attendanceGate && employeeId != null
+        && (reasonCode == Reason.REPLAY || reasonCode == Reason.ANTI_PASSBACK || reasonCode == Reason.ALREADY_EXITED);
   }
 
   public AccessAttempt withCommand(Command next) {

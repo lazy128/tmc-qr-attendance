@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ClipboardList, ScanLine, Settings, Smartphone } from "lucide-react";
+import { ClipboardList, Settings, Smartphone } from "lucide-react";
 import { AppPage } from "../modules/shared/ui/AppPage";
 import { RequireAccount } from "../modules/shared/ui/Auth";
 import { canManageTimesheets } from "../modules/shared/workflow";
@@ -22,13 +22,6 @@ function Index() {
                 <Smartphone />
                 <strong>Chấm công cá nhân</strong>
                 <span>Mở QR cá nhân để quét bằng điện thoại.</span>
-              </Link>
-            )}
-            {account.role === "GUARD" && (
-              <Link to="/gate" className="workflow-card">
-                <ScanLine />
-                <strong>Trạm quét</strong>
-                <span>Mở máy quét tại trạm {account.stationId}.</span>
               </Link>
             )}
             {(account.employeeId || canManageTimesheets(account.role)) && (

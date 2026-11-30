@@ -410,27 +410,9 @@ function Administration({ actor }: { actor: string }) {
                   </label>
                 </>
               )}
-              {role === "GUARD" && (
-                <label className="workflow-field">
-                  Trạm được giao
-                  <select name="stationId" key={siteId} defaultValue="" required>
-                    <option disabled value="">
-                      Chọn trạm
-                    </option>
-                    {activeStations.map((item) => (
-                      <option value={item.stationId} key={item.stationId}>
-                        {item.gate.name} · {item.stationId}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
             </div>
             {associateEmployee && <p>Nhà máy {siteName(siteId)}</p>}
-            <button
-              className="workflow-button"
-              disabled={busy || (role === "GUARD" && !activeStations.length)}
-            >
+            <button className="workflow-button" disabled={busy}>
               Tạo tài khoản
             </button>
           </form>
