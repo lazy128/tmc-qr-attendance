@@ -231,9 +231,9 @@ Mật khẩu lưu bằng BCrypt. JWT và mã kỹ thuật nằm trong hợp đ�
 | OCP | Bước xác minh và adapter có thể bổ sung qua wiring. Cấu hình TTL, lịch ca và vòng đời lệnh nằm ở cấu hình triển khai. |
 | LSP | Fake, phần mềm và adapter HTTP tuân hợp đồng outcome của `GateCommandSender`. Contract test kiểm tra nghĩa của outcome. |
 | ISP | Gửi lệnh, đọc trạng thái, lưu lượt, đọc presence và audit có các hợp đồng tách riêng. |
-| DIP | Use case nhận port, clock và ID qua constructor. JDBC và thành phần theo profile được nối ở bootstrap. |
+| DIP | Use case và controller ở tầng `api` nhận port, clock và ID qua constructor. JDBC và thành phần theo profile được nối ở bootstrap. |
 
-`AttendanceEvent` và `EdgeSyncEvent` là hợp đồng trao đổi. Vẫn có các import qua module đã ghi trong checklist, như UserQr dùng port credential của Access. Bộ ArchUnit kiểm tra ranh giới hiện có. [Test kiến trúc](backend/src/test/java/tmc/architecture/ArchitectureRulesTest.java) · [Phân tích SOLID trong README](README.md#solid)
+`AttendanceEvent` và `EdgeSyncEvent` là hợp đồng trao đổi. Bộ ArchUnit chặn `domain`, `application` và `api` của các module phụ thuộc vào `infrastructure`, đồng thời kiểm tra vòng phụ thuộc cấp module. Vẫn có các import qua module đã ghi trong checklist (như UserQr dùng port credential của Access), các controller ghép luồng `workplace`/`demo` nằm trong `tmc.bootstrap` và các module chia sẻ chung schema DB. [Test kiến trúc](backend/src/test/java/tmc/architecture/ArchitectureRulesTest.java) · [Phân tích SOLID trong README](README.md#solid)
 
 ## 12. Traceability and verification plan
 

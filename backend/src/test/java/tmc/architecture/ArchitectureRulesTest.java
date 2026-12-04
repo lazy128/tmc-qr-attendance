@@ -22,6 +22,12 @@ class ArchitectureRulesTest {
       .resideInAnyPackage("tmc..infrastructure..", "org.springframework..", "jakarta.persistence..", "com.fasterxml.jackson..");
 
   @ArchTest
+  static final ArchRule apiMustNotDependOnInfrastructure = noClasses()
+      .that().resideInAPackage("tmc..api..")
+      .should().dependOnClassesThat()
+      .resideInAPackage("tmc..infrastructure..");
+
+  @ArchTest
   static final ArchRule modulesMustNotHaveDependencyCycles = slices()
       .matching("tmc.(*)..")
       .should().beFreeOfCycles();

@@ -15,6 +15,11 @@ public final class StationAuthStep implements VerificationStep {
   }
 
   @Override
+  public Phase phase() {
+    return Phase.PRE_IDEMPOTENCY;
+  }
+
+  @Override
   public int order() {
     return 10;
   }

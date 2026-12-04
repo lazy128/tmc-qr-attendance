@@ -18,10 +18,11 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import tmc.attendance.application.TimesheetSink;
+import tmc.attendance.application.TimesheetWorkbookExporter;
 import tmc.attendance.domain.TimesheetRow;
 import tmc.shared.WorkplaceSites;
 
-public record XlsxTimesheetSink(Path directory, ZoneId zone) implements TimesheetSink {
+public record XlsxTimesheetSink(Path directory, ZoneId zone) implements TimesheetSink, TimesheetWorkbookExporter {
   public Path file(YearMonth month) { return directory.resolve("timesheet-" + month + ".xlsx"); }
 
   @Override

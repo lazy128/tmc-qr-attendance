@@ -13,34 +13,34 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import tmc.access.api.ApiError;
-import tmc.access.infrastructure.persistence.JdbcStationRegistry;
+import tmc.access.application.port.StationRegistry;
 import tmc.access.domain.port.CredentialReader;
 import tmc.attendance.application.TimesheetCalculator;
-import tmc.attendance.infrastructure.TimesheetService;
+import tmc.attendance.application.TimesheetManager;
 import tmc.shared.DemoIdentity;
 import tmc.shared.StaffDirectory;
 import tmc.shared.StaffDirectory.Employee;
 import tmc.shared.audit.AuditWriter;
 import tmc.shared.clock.ClockProvider;
 import tmc.shared.web.CorrelationIdFilter;
+import tmc.userqr.application.DeviceBindingStore;
 import tmc.userqr.application.IssueQrToken;
-import tmc.userqr.infrastructure.JdbcDeviceBindings;
 
 @RestController
 @ConditionalOnProperty(name = "tmc.workflow.demo", havingValue = "true")
 public class WorkflowDemoController {
   private final DemoIdentity identity;
   private final CredentialReader credentials;
-  private final JdbcDeviceBindings devices;
+  private final DeviceBindingStore devices;
   private final IssueQrToken issue;
-  private final JdbcStationRegistry stations;
-  private final TimesheetService timesheets;
+  private final StationRegistry stations;
+  private final TimesheetManager timesheets;
   private final TimesheetCalculator calculator;
   private final AuditWriter audit;
   private final ClockProvider clock;
 
-  public WorkflowDemoController(DemoIdentity identity, CredentialReader credentials, JdbcDeviceBindings devices,
-      IssueQrToken issue, JdbcStationRegistry stations, TimesheetService timesheets, TimesheetCalculator calculator,
+  public WorkflowDemoController(DemoIdentity identity, CredentialReader credentials, DeviceBindingStore devices,
+      IssueQrToken issue, StationRegistry stations, TimesheetManager timesheets, TimesheetCalculator calculator,
       AuditWriter audit, ClockProvider clock) {
     this.identity = identity;
     this.credentials = credentials;
@@ -57,8 +57,8 @@ public class WorkflowDemoController {
   public List<Employee> employees() { return StaffDirectory.employees(); }
 
   @GetMapping("/demo/v1/gates")
-  public List<JdbcStationRegistry.Station> gates() {
-    return stations.list().stream().filter(station -> station.status() == JdbcStationRegistry.Status.ACTIVE).toList();
+  public List<StationRegistry.Station> gates() {
+    return stations.list().stream().filter(station -> station.status() == StationRegistry.Status.ACTIVE).toList();
   }
 
   @PostMapping("/demo/v1/session")

@@ -1,5 +1,6 @@
 package tmc.attendance.infrastructure;
 
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,5 +26,15 @@ public final class InMemoryAttendanceStore implements AttendanceRecordStore {
   @Override
   public synchronized List<AttendanceRecord> all() {
     return List.copyOf(rows.values());
+  }
+
+  @Override
+  public synchronized List<AttendanceRecord> recentAcceptedForEmployee(String employeeId) {
+    return rows.values().stream()
+        .filter(record -> record.eligible() && employeeId.equals(record.employeeId()))
+        .sorted(Comparator.comparing(AttendanceRecord::scannedAt)
+            .thenComparing(AttendanceRecord::eventId).reversed())
+        .limit(10)
+        .toList();
   }
 }

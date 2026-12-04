@@ -1,24 +1,9 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { accountApi, roleLabel, type Account, type Role } from "../workflow";
 import { ApiRequestError } from "../http/client";
 import { errorMessage } from "../lib/error-message";
+import { AuthContext, useAuth } from "./auth-context";
 
-type Authentication = {
-  account: Account | null;
-  setAccount: (account: Account | null) => void;
-  loading: boolean;
-  failure: string;
-  refresh: () => void;
-};
-const AuthContext = createContext<Authentication | null>(null);
 const sessionRevision = "tmc.session.revision";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -76,12 +61,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth() {
-  const value = useContext(AuthContext);
-  if (!value) throw new Error("AuthProvider is required");
-  return value;
 }
 
 export function RequireAccount({

@@ -27,12 +27,12 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import tmc.access.api.ApiError;
+import tmc.access.application.port.StationRegistry;
 import tmc.access.domain.Direction;
 import tmc.access.domain.port.CredentialReader;
-import tmc.access.infrastructure.persistence.JdbcStationRegistry;
+import tmc.attendance.application.AttendanceRecordStore;
 import tmc.attendance.application.TimesheetCalculator;
-import tmc.attendance.infrastructure.JdbcAttendanceStore;
-import tmc.attendance.infrastructure.TimesheetService;
+import tmc.attendance.application.TimesheetManager;
 import tmc.shared.StaffDirectory.Employee;
 import tmc.shared.audit.AuditWriter;
 import tmc.shared.auth.WorkplaceAccounts;
@@ -52,9 +52,9 @@ public class WorkplaceController {
   private final WorkplaceAccounts accounts;
   private final CredentialReader credentials;
   private final IssueQrToken issue;
-  private final JdbcStationRegistry stations;
-  private final TimesheetService timesheets;
-  private final JdbcAttendanceStore attendanceRecords;
+  private final StationRegistry stations;
+  private final TimesheetManager timesheets;
+  private final AttendanceRecordStore attendanceRecords;
   private final TimesheetCalculator calculator;
   private final AuditWriter audit;
   private final ClockProvider clock;
@@ -64,7 +64,7 @@ public class WorkplaceController {
   private final int pairsPerDay;
 
   public WorkplaceController(WorkplaceAccounts accounts, CredentialReader credentials, IssueQrToken issue,
-      JdbcStationRegistry stations, TimesheetService timesheets, JdbcAttendanceStore attendanceRecords,
+      StationRegistry stations, TimesheetManager timesheets, AttendanceRecordStore attendanceRecords,
       TimesheetCalculator calculator,
       AuditWriter audit, ClockProvider clock, @Value("${tmc.accounts.cookie-secure:true}") boolean secureCookie,
       @Value("${tmc.accounts.trust-loopback-proxy:false}") boolean trustLoopbackProxy,

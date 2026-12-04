@@ -72,7 +72,7 @@ Trong **Lịch sử đăng nhập**, đặt tên thiết bị trên từng trìn
 | Phần | Lệnh |
 | --- | --- |
 | Backend | Trong `backend/`, chạy `.\mvnw.cmd verify`. `WorkplaceFlowTest` kiểm tra vai trò, JWT, quét đồng thời, truy vấn lại và dữ liệu còn sau khi đóng DB. |
-| Frontend | Trong `frontend/`, chạy `npm ci`, `npm run typecheck`, `npm test` và `npm run build`. |
+| Frontend | Trong `frontend/`, chạy `npm ci`, `npm run typecheck`, `npm run lint`, `npm test` và `npm run build`. |
 | Trình duyệt | Chạy profile `workplace` với DB kiểm thử riêng và cấu hình HTTP cục bộ. Đặt `E2E_ADMIN_PASSWORD` bằng mật khẩu tạm khi tạo DB kiểm thử, chạy `npx playwright install chromium` rồi `npm run test:e2e` trong `frontend/`. Bài kiểm thử tạo tài khoản riêng, làm mất phản hồi quét và kiểm tra báo cáo. |
 
 [API và cấu hình backend](backend/README.md) · [Cấu trúc frontend](frontend/README.md)
@@ -162,7 +162,7 @@ Frontend chia theo `access`, `userqr`, `attendance` và `shared`. [Cây frontend
 
 </details>
 
-**Biến thể và lý do.** Module phân lớp với port và adapter để đổi Turnstile hoặc strategy chấm công ở bootstrap. Attendance ghi bảng riêng qua event contract. [ArchUnit](backend/src/test/java/tmc/architecture/ArchitectureRulesTest.java) kiểm tra vòng phụ thuộc và ngăn domain/application import framework hoặc infrastructure. Các phụ thuộc sang Access ở trên phản ánh code hiện tại, gồm những chỗ chưa tách hoàn toàn qua package `contract`.
+**Biến thể và lý do.** Module phân lớp với port và adapter để đổi Turnstile hoặc strategy chấm công ở bootstrap. Attendance ghi bảng riêng qua event contract. [ArchUnit](backend/src/test/java/tmc/architecture/ArchitectureRulesTest.java) kiểm tra vòng phụ thuộc, ngăn `domain`/`application` import framework hoặc `infrastructure`, và ngăn tầng `api` của các module phụ thuộc trực tiếp vào `infrastructure`. Các phụ thuộc sang Access ở trên phản ánh code hiện tại, gồm những chỗ chưa tách hoàn toàn qua package `contract`; ngoài ra các controller điều phối luồng `workplace`/`demo` đặt tại `tmc.bootstrap` và các module vẫn dùng chung một schema CSDL.
 
 ### Component-and-Connector View
 
@@ -234,7 +234,7 @@ flowchart LR
 | `station`, `edge` | Edge dùng cấu hình trạm để đối chiếu chi nhánh và hướng chấm công. |
 | `recorder`, `local` | Adapter xác nhận ghi nhận phần mềm. DB lưu tài khoản, phiên, hồ sơ, trạng thái Access, outbox và attendance. |
 | `attJob`, `att` | Worker poll kết quả ACKED. Consumer áp dụng eligibility và ghi bản ghi. |
-| `syncJob`, `central` | Worker tùy chọn gửi batch. Receiver demo xử lý và chống trùng trong bộ nhớ. |
+| `syncJob`, `central` | Worker tùy chọn gửi batch. Receiver lưu sự kiện đồng bộ và chống trùng bền vững trong DB qua `CentralEventStore` (`JdbcCentralEventStore`). |
 
 | Connector | Kiểu và chiều | Vai trò, hợp đồng và hành vi |
 | --- | --- | --- |
@@ -338,7 +338,7 @@ flowchart LR
 | **O · Open/Closed** | Access nhận danh sách `VerificationStep` có thứ tự. Cổng và chính sách eligibility được thay qua interface. | [VerifyAccessUseCase](backend/src/main/java/tmc/access/application/VerifyAccessUseCase.java), [EligibilityPolicy](backend/src/main/java/tmc/attendance/domain/EligibilityPolicy.java). Test `acceptsAnExtraStepAndReturnsInProgressWhileCommandIsPending` đăng ký bước mới qua constructor. |
 | **L · Liskov Substitution** | Access dùng fake, simulator và HTTP skeleton qua cùng `GateCommandSender`. Outcome được biểu diễn bằng `GateResult` cho mọi adapter. | [GateCommandSenderContractTest](backend/src/test/java/tmc/access/infrastructure/turnstile/GateCommandSenderContractTest.java) chạy với ba adapter. Test áp dụng outcome lên `AccessAttempt.withCommand` và xác nhận ACK chỉ tạo `ACK_ONLY`. HTTP skeleton trả FAILED cho đến khi có vendor contract. |
 | **I · Interface Segregation** | Access tách gửi lệnh, đọc trạng thái và nhận chứng cứ. UserQr dùng reader, writer, signer theo tác vụ. Worker sync chỉ cần lấy và đánh dấu payload. | [Access ports](backend/src/main/java/tmc/access/domain/port/), [CentralOutbox](backend/src/main/java/tmc/shared/outbox/CentralOutbox.java), [CentralOutboxWorker](backend/src/main/java/tmc/bootstrap/worker/CentralOutboxWorker.java). Contract test gửi lệnh chỉ cần `GateCommandSender`. |
-| **D · Dependency Inversion** | Các use case Access, UserQr và Attendance nhận port qua constructor, gồm `ClockProvider` và `IdGenerator` ở những chỗ cần thời gian hoặc ID. Bootstrap ghép các implementation. | [AccessConfiguration](backend/src/main/java/tmc/bootstrap/AccessConfiguration.java), [UserQrConfiguration](backend/src/main/java/tmc/bootstrap/UserQrConfiguration.java), [AttendanceConfiguration](backend/src/main/java/tmc/bootstrap/AttendanceConfiguration.java). [ArchitectureRulesTest](backend/src/test/java/tmc/architecture/ArchitectureRulesTest.java) kiểm tra hướng phụ thuộc, vòng giữa các package cấp module, và ngăn Access, UserQr, Attendance import infrastructure của nhau. |
+| **D · Dependency Inversion** | Các use case và controller ở tầng `api` của Access, UserQr và Attendance nhận port qua constructor (như `StationRegistry`, `GateIncidentStore`, `DeviceBindingStore`, `TimesheetManager`, `PayrollBatchStore`, `ClockProvider`, `IdGenerator`). Bootstrap ghép các implementation. | [AccessConfiguration](backend/src/main/java/tmc/bootstrap/AccessConfiguration.java), [UserQrConfiguration](backend/src/main/java/tmc/bootstrap/UserQrConfiguration.java), [AttendanceConfiguration](backend/src/main/java/tmc/bootstrap/AttendanceConfiguration.java). [ArchitectureRulesTest](backend/src/test/java/tmc/architecture/ArchitectureRulesTest.java) kiểm tra hướng phụ thuộc (chặn `domain`, `application` và `api` import `infrastructure`), kiểm tra vòng giữa các package cấp module, và ngăn Access, UserQr, Attendance import infrastructure của nhau. |
 
 ### Thay đổi trước và sau có trong repo
 
@@ -356,8 +356,8 @@ Những ranh giới này cho phép test Access với fake Turnstile và thay rul
 
 ## Reflection
 
-1. **OCP và thứ tự xác minh.** Có thể đăng ký thêm `VerificationStep` qua constructor, nhưng mốc `step.order() >= 30` ngầm quyết định bước chạy trước hay sau idempotency. Nhóm bước trước mốc bảo đảm trạm được xác thực và đúng site trước khi Edge trả kết quả đã lưu. Một phase được khai báo rõ khi đăng ký step sẽ giúp kiểm tra ràng buộc này khi thêm bước. [VerifyAccessUseCase](backend/src/main/java/tmc/access/application/VerifyAccessUseCase.java) · [VerificationPipelineTest](backend/src/test/java/tmc/access/application/VerificationPipelineTest.java)
-2. **SRP và trạng thái dùng chung.** `VerifyAccessUseCase` vừa điều phối pipeline, vừa giữ chỗ idempotency, tạo và lưu bản ghi từ chối, rồi xử lý trường hợp lỗi sau khi đã gửi lệnh. Các field public trong `AccessContext` khiến quan hệ giữa những bước này chỉ thể hiện qua thứ tự thực thi. Ví dụ, `GateCommandStep` dựa vào `persisted` và `attempt` do bước lưu thiết lập. Một phương thức ghi nhận attempt đã lưu có thể cập nhật cả hai cùng lúc và giữ điều kiện đó ngay trong context. [AccessContext](backend/src/main/java/tmc/access/application/AccessContext.java) · [GateCommandStepTest](backend/src/test/java/tmc/access/application/step/GateCommandStepTest.java)
+1. **OCP và ranh giới phase xác minh.** Trước đây `VerifyAccessUseCase` dùng mốc ngầm `step.order() >= 30` để phân tách bước chạy trước hay sau idempotency. Hiện tại `VerificationStep` khai báo rõ `Phase` (`PRE_IDEMPOTENCY` cho `StationAuthStep`, `StationScopeStep` và mặc định `POST_IDEMPOTENCY` cho các bước sau), bảo đảm trạm luôn được xác thực và kiểm tra site trước khi trả kết quả đã lưu bất kể giá trị `order()`. [VerificationStep](backend/src/main/java/tmc/access/application/VerificationStep.java) · [VerifyAccessUseCase](backend/src/main/java/tmc/access/application/VerifyAccessUseCase.java) · [VerificationPipelineTest](backend/src/test/java/tmc/access/application/VerificationPipelineTest.java)
+2. **SRP, trạng thái dùng chung và biên module.** `VerifyAccessUseCase` vừa điều phối pipeline, vừa giữ chỗ idempotency, tạo và lưu bản ghi từ chối, rồi xử lý trường hợp lỗi sau khi đã gửi lệnh; các field public trong `AccessContext` vẫn dựa vào thứ tự thực thi giữa các bước. Ở cấp modular monolith, dù tầng `api` của các module đã phụ thuộc qua port và được ArchUnit kiểm soát, các controller ghép luồng `workplace`/`demo` vẫn đặt trong `tmc.bootstrap` (gồm một truy vấn SQL tổng hợp thiết bị dùng chung tại `StationCheckInController`) và các module chia sẻ cùng một schema DB. [AccessContext](backend/src/main/java/tmc/access/application/AccessContext.java) · [GateCommandStepTest](backend/src/test/java/tmc/access/application/step/GateCommandStepTest.java)
 3. **Bằng chứng ở cấp step.** Test token trước đây dùng claim giả lập. Test riêng hiện ký và xác minh ES256 bằng khóa test, kiểm tra riêng sai `kid`, sai chữ ký và các biên skew. Ma trận credential, scope và anti-passback xác nhận mã từ chối của từng bước. Test HTTP/H2 kiểm tra hai hành vi phụ thuộc vào tích hợp là rollback JTI khi outbox lỗi và HTTP 409 khi request còn xử lý. [Test từng bước](backend/src/test/java/tmc/access/application/step/) · [EdgeFlowTest](backend/src/test/java/tmc/bootstrap/EdgeFlowTest.java)
 
 ## Giới hạn đã biết
@@ -392,7 +392,7 @@ Những ranh giới này cho phép test Access với fake Turnstile và thay rul
 | AC-05 · idempotency | `EdgeFlowTest` kiểm tra replay kết quả cũ, hai request đồng thời dùng một JTI và HTTP 409 `REQUEST_IN_PROGRESS` có thể thử lại. `VerificationPipelineTest` kiểm tra trạng thái in-progress trong lúc gửi lệnh và việc gửi lệnh một lần khi retry sau timeout. | Kiểm thử quy tắc retry trên thiết bị thật. |
 | AC-06 · thời gian kiosk | Phép đo rút gọn dùng script và ghi rõ bản nguồn, môi trường và ranh giới HTTP Edge. [Kết quả đo tải](backend/README.md#chạy-test-và-đo-tải) | Chạy kịch bản chính thức 30 phút tại từng site và đo tới kiosk với LAN/Turnstile thật. |
 | AC-07 · gửi HR trước 12:00 ngày 1 | `EdgeFlowTest` dùng clock cố định, xác nhận batch tháng chỉ tạo một lần và lưu ACK mô phỏng trước trưa. | Bản nộp lưu lô CSV gốc và lô bổ sung có audit. Cần hợp đồng import và ACK thực tế của Payroll để nghiệm thu gửi tự động. |
-| AC-08 · RBAC | `EdgeFlowTest` kiểm tra yêu cầu token, Admin bị từ chối đọc attendance, scope Employee và quyền export của HR. | Ma trận role/scope TMC phê duyệt và test quản trị role/config. |
+| AC-08 · RBAC | `WorkplaceFlowTest` kiểm tra RBAC của profile `workplace` (`WorkplacePolicy`: scope Own/Team/Station và quyền Admin/HR theo bảng vai trò ở trên). `EdgeFlowTest` kiểm tra profile demo/legacy (`DemoPolicy`), nơi token bắt buộc, Employee bị giới hạn Own, HR được export và Admin bị từ chối đọc attendance. | Ma trận role/scope TMC phê duyệt và test quản trị role/config. |
 | AC-09 · audit | `EdgeFlowTest` đọc và tính lại hash audit, phát hiện khi đổi một trường. Có audit cho allow/deny, QR, correction và các thao tác attendance đã tích hợp. | Event catalog, quyền tra cứu, chống xóa và chính sách retention đầy đủ. |
 | AC-10 · dữ liệu cá nhân | Test HTTP kiểm tra CSV không chứa QR gốc và log verify không chứa QR/token/dữ liệu nhân viên đưa vào test. | Rà dữ liệu QR/report/export và retention theo policy TMC/pháp lý. |
 

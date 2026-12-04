@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import tmc.access.application.PermissionPolicy;
 import tmc.access.domain.Direction;
-import tmc.access.infrastructure.persistence.JdbcAttemptStore;
+import tmc.access.domain.port.GateIncidentStore;
 import tmc.shared.EmployeeDirectory;
 import tmc.shared.Identity;
 import tmc.shared.clock.ClockProvider;
@@ -23,13 +23,13 @@ import tmc.shared.web.CorrelationIdFilter;
 @RestController
 public class GateIncidentController {
   private static final String REVIEW = "gates:review-incidents";
-  private final JdbcAttemptStore attempts;
+  private final GateIncidentStore attempts;
   private final Identity identity;
   private final PermissionPolicy permissions;
   private final EmployeeDirectory employees;
   private final ClockProvider clock;
 
-  public GateIncidentController(JdbcAttemptStore attempts, Identity identity, PermissionPolicy permissions,
+  public GateIncidentController(GateIncidentStore attempts, Identity identity, PermissionPolicy permissions,
       EmployeeDirectory employees, ClockProvider clock) {
     this.attempts = attempts;
     this.identity = identity;

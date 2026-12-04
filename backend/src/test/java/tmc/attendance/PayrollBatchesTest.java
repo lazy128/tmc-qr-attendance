@@ -18,6 +18,7 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.transaction.support.TransactionTemplate;
+import tmc.attendance.application.PayrollBatchStore;
 import tmc.attendance.application.TimesheetCalculator;
 import tmc.attendance.domain.TimesheetRow;
 import tmc.attendance.domain.TimesheetRow.Status;
@@ -80,7 +81,7 @@ class PayrollBatchesTest {
     assertThat(audited).hasValue(1);
   }
 
-  private PayrollBatches.Batch capture(Instant time) {
+  private PayrollBatchStore.Batch capture(Instant time) {
     return transaction.execute(state -> batches.capture(period, "hr", "test", time).orElseThrow());
   }
 

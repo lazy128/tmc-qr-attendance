@@ -15,7 +15,8 @@ import tmc.access.domain.port.IdempotencyStore;
 import tmc.shared.clock.ClockProvider;
 
 public final class VerifyAccessUseCase {
-  private final List<VerificationStep> steps;
+  private final List<VerificationStep> preIdempotencySteps;
+  private final List<VerificationStep> postIdempotencySteps;
   private final IdempotencyStore idempotency;
   private final AttemptStore attempts;
   private final ClockProvider clock;
@@ -26,7 +27,14 @@ public final class VerifyAccessUseCase {
       AttemptStore attempts,
       ClockProvider clock
   ) {
-    this.steps = steps.stream().sorted(Comparator.comparingInt(VerificationStep::order)).toList();
+    this.preIdempotencySteps = steps.stream()
+        .filter(step -> step.phase() == VerificationStep.Phase.PRE_IDEMPOTENCY)
+        .sorted(Comparator.comparingInt(VerificationStep::order))
+        .toList();
+    this.postIdempotencySteps = steps.stream()
+        .filter(step -> step.phase() == VerificationStep.Phase.POST_IDEMPOTENCY)
+        .sorted(Comparator.comparingInt(VerificationStep::order))
+        .toList();
     this.idempotency = idempotency;
     this.attempts = attempts;
     this.clock = clock;
@@ -37,10 +45,12 @@ public final class VerifyAccessUseCase {
     AccessContext context = new AccessContext();
     // Validate the station and site before returning any saved result.
     Reason failure = null;
-    for (VerificationStep step : steps) {
-      if (step.order() >= 30) break;
-      if (failure == null) failure = executeStep(step, request, context, trace);
-      else trace.add(step.name() + ":SKIPPED");
+    for (VerificationStep step : preIdempotencySteps) {
+      if (failure != null || !step.applies(request)) {
+        trace.add(step.name() + ":SKIPPED");
+        continue;
+      }
+      failure = executeStep(step, request, context, trace);
     }
     String eventId = request.eventId().value();
     if (failure != null) {
@@ -61,8 +71,7 @@ public final class VerifyAccessUseCase {
         trace.add("Idempotency:FAILED");
       }
     }
-    for (VerificationStep step : steps) {
-      if (step.order() < 30) continue;
+    for (VerificationStep step : postIdempotencySteps) {
       if (failure != null || !step.applies(request)) {
         trace.add(step.name() + ":SKIPPED");
         continue;

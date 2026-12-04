@@ -7,11 +7,12 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.transaction.annotation.Transactional;
 import tmc.attendance.application.TimesheetCalculator;
+import tmc.attendance.application.TimesheetManager;
 import tmc.attendance.domain.AttendanceRecord;
 import tmc.attendance.domain.TimesheetRow;
 import tmc.shared.audit.AuditWriter;
 
-public class TimesheetService {
+public class TimesheetService implements TimesheetManager {
   private final JdbcAttendanceStore events;
   private final JdbcTimesheets sheets;
   private final TimesheetCalculator calculator;

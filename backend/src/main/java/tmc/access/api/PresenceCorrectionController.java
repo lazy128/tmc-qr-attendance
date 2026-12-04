@@ -9,9 +9,9 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import tmc.access.application.PermissionPolicy;
+import tmc.access.application.port.StationRegistry;
 import tmc.access.domain.port.PresenceCorrectionStore;
 import tmc.access.domain.StationId;
-import tmc.access.infrastructure.persistence.JdbcStationRegistry;
 import tmc.shared.Identity;
 import tmc.shared.clock.ClockProvider;
 import tmc.shared.web.CorrelationIdFilter;
@@ -22,11 +22,11 @@ public class PresenceCorrectionController {
   private final Identity identity;
   private final PermissionPolicy policy;
   private final ClockProvider clock;
-  private final JdbcStationRegistry stations;
+  private final StationRegistry stations;
 
   public PresenceCorrectionController(
       PresenceCorrectionStore corrections, Identity identity, PermissionPolicy policy, ClockProvider clock,
-      JdbcStationRegistry stations
+      StationRegistry stations
   ) {
     this.corrections = corrections;
     this.identity = identity;

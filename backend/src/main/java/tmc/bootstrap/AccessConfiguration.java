@@ -37,6 +37,7 @@ import tmc.access.domain.Direction;
 import tmc.access.domain.Gate;
 import tmc.access.application.VerificationPipeline;
 import tmc.access.application.VerifyAccessUseCase;
+import tmc.access.application.port.StationRegistry;
 import tmc.access.domain.port.Credential;
 import tmc.access.domain.port.GateResult;
 import tmc.access.domain.port.GateCommandSender;
@@ -244,7 +245,7 @@ public class AccessConfiguration {
         snapshot,
         new CompositePolicyEvaluator(List.of(new ActiveEmployeeRule(), new SiteRule(), new ZoneGroupRule(),
             new ShiftWindowRule(ZoneId.of(zone), Duration.ofMinutes(graceMinutes), enforceShift ? calendar : null)), snapshot,
-            id -> stations.find(id.value()).map(JdbcStationRegistry.Station::gate), clock),
+            id -> stations.find(id.value()).map(StationRegistry.Station::gate), clock),
         presence,
         jdbc,
         jdbc,

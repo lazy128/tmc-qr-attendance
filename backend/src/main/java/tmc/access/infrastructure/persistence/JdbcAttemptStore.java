@@ -22,6 +22,7 @@ import tmc.access.domain.AccessStates.Command;
 import tmc.access.domain.AccessStates.Passage;
 import tmc.access.domain.ReplayDetectedException;
 import tmc.access.domain.port.AttemptStore;
+import tmc.access.domain.port.GateIncidentStore;
 import tmc.access.domain.port.IdempotencyEntry;
 import tmc.access.domain.port.IdempotencyStore;
 import tmc.access.domain.port.PresenceCorrectionStore;
@@ -31,7 +32,8 @@ import tmc.shared.audit.AuditHash;
 import tmc.shared.outbox.CentralOutbox;
 
 public final class JdbcAttemptStore
-    implements AttemptStore, IdempotencyStore, UsedTokenStore, AuditWriter, PresenceCorrectionStore, CentralOutbox {
+    implements AttemptStore, IdempotencyStore, UsedTokenStore, AuditWriter, PresenceCorrectionStore, CentralOutbox,
+        GateIncidentStore {
   private static final String INSERT_ATTEMPT = """
       INSERT INTO access_attempt(
         event_id, correlation_id, employee_id, site_id, station_id, direction, scanned_at, received_at,

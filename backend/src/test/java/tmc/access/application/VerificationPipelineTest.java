@@ -72,6 +72,25 @@ class VerificationPipelineTest {
     assertThat(sends).hasValue(1);
   }
 
+  @Test
+  void executesPreIdempotencyStepsBeforeReplayRegardlessOfOrderNumber() {
+    var store = new InMemoryEdgeStore();
+    var first = useCase(store, (command, request) -> GateResult.ACKED).execute(REQUEST);
+    assertThat(first.attempt().command()).isEqualTo(Command.ACKED);
+
+    VerificationStep highOrderPreStep = new VerificationStep() {
+      @Override public Phase phase() { return Phase.PRE_IDEMPOTENCY; }
+      @Override public int order() { return 999; }
+      @Override public String name() { return "CustomPreCheck"; }
+      @Override public StepResult execute(AccessRequest request, AccessContext context) {
+        return StepResult.deny(tmc.access.domain.AccessStates.Reason.STATION_SCOPE);
+      }
+    };
+    var blocked = new VerifyAccessUseCase(List.of(highOrderPreStep), store, store, () -> NOW).execute(REQUEST);
+    assertThat(blocked.attempt().reasonCode()).isEqualTo(tmc.access.domain.AccessStates.Reason.STATION_SCOPE);
+    assertThat(blocked.steps()).containsExactly("CustomPreCheck:FAILED", "Idempotency:SKIPPED", "NO_GATE_COMMAND");
+  }
+
   private static VerifyAccessUseCase useCase(InMemoryEdgeStore store, tmc.access.domain.port.GateCommandSender gate) {
     VerificationStep extra = new VerificationStep() {
       @Override public int order() { return 35; }

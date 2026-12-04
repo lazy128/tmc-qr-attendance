@@ -11,9 +11,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import tmc.access.domain.port.Credential;
 import tmc.shared.DatabaseDialect;
+import tmc.userqr.application.DeviceBindingStore;
 
 @Repository
-public class JdbcDeviceBindings {
+public class JdbcDeviceBindings implements DeviceBindingStore {
   private final JdbcTemplate jdbc;
   private final boolean postgres;
   private final SecureRandom random = new SecureRandom();

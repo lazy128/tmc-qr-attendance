@@ -20,12 +20,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 import tmc.attendance.application.AttendanceCsv;
+import tmc.attendance.application.PayrollBatchStore;
 import tmc.attendance.application.TimesheetCalculator;
 import tmc.attendance.domain.TimesheetRow;
 import tmc.shared.audit.AuditWriter;
 
 @Repository
-public class PayrollBatches {
+public class PayrollBatches implements PayrollBatchStore {
   private final JdbcTemplate jdbc;
   private final JdbcTimesheets sheets;
   private final ObjectMapper json;
@@ -145,6 +146,4 @@ public class PayrollBatches {
   }
   private record Stored(Batch batch, List<TimesheetRow> snapshot) {}
   private record Change(String operation, TimesheetRow row) {}
-  public record Batch(int number, int rows, Instant createdAt) {}
-  public record History(int pendingRows, List<Batch> batches) {}
 }

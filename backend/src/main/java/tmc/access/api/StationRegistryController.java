@@ -16,11 +16,11 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import tmc.access.application.PermissionPolicy;
+import tmc.access.application.port.StationRegistry;
+import tmc.access.application.port.StationRegistry.Station;
+import tmc.access.application.port.StationRegistry.Status;
 import tmc.access.domain.Direction;
 import tmc.access.domain.Gate;
-import tmc.access.infrastructure.persistence.JdbcStationRegistry;
-import tmc.access.infrastructure.persistence.JdbcStationRegistry.Station;
-import tmc.access.infrastructure.persistence.JdbcStationRegistry.Status;
 import tmc.shared.Identity;
 import tmc.shared.StaffDirectory.Group;
 import tmc.shared.audit.AuditWriter;
@@ -30,13 +30,13 @@ import tmc.shared.web.CorrelationIdFilter;
 @RestController
 @RequestMapping("/admin/v1/stations")
 public class StationRegistryController {
-  private final JdbcStationRegistry stations;
+  private final StationRegistry stations;
   private final Identity identity;
   private final PermissionPolicy permissions;
   private final AuditWriter audit;
   private final ClockProvider clock;
 
-  public StationRegistryController(JdbcStationRegistry stations, Identity identity, PermissionPolicy permissions,
+  public StationRegistryController(StationRegistry stations, Identity identity, PermissionPolicy permissions,
       AuditWriter audit, ClockProvider clock) {
     this.stations = stations;
     this.identity = identity;

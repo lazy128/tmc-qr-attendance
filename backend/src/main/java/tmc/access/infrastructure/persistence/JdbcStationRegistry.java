@@ -10,8 +10,7 @@ import java.util.stream.Collectors;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
-import tmc.access.application.port.StationAuthenticator;
-import tmc.access.application.port.StationScope;
+import tmc.access.application.port.StationRegistry;
 import tmc.access.domain.AccessRequest;
 import tmc.access.domain.Direction;
 import tmc.access.domain.Gate;
@@ -19,11 +18,7 @@ import tmc.access.domain.SiteId;
 import tmc.access.domain.StationId;
 import tmc.shared.StaffDirectory.Group;
 
-public final class JdbcStationRegistry implements StationAuthenticator, StationScope {
-  public enum Status { ACTIVE, DISABLED }
-
-  public record Station(String siteId, String stationId, String gateId, Status status, Instant lastHeartbeatAt, Gate gate) {}
-
+public final class JdbcStationRegistry implements StationRegistry {
   private static final RowMapper<Station> MAPPER = (row, index) -> {
     var heartbeat = row.getObject("last_heartbeat_at", OffsetDateTime.class);
     String site = row.getString("site_id");

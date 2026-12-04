@@ -127,6 +127,7 @@ function EmployeePass({
       window.clearTimeout(timer);
       controller.abort();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- React 19 useEffectEvent callback is intentionally omitted.
   }, [employee.id, deadline, refreshLead, error, revoked, showQr, workDate, attendanceStatus]);
   useEffect(() => {
     if (deadline === undefined) return;
@@ -157,6 +158,7 @@ function EmployeePass({
       controller.abort();
       window.clearTimeout(timer);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- React 19 useEffectEvent callback is intentionally omitted.
   }, [employee.id]);
   const remainingMs = Math.max(0, (deadline ?? now) - now);
   const remaining = Math.ceil(remainingMs / 1000);

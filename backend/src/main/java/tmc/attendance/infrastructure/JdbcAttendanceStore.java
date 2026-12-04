@@ -79,6 +79,7 @@ public final class JdbcAttendanceStore implements AttendanceRecordStore {
         """, (rs, row) -> map(rs), employeeId, Timestamp.from(start), Timestamp.from(end));
   }
 
+  @Override
   public List<AttendanceRecord> recentAcceptedForEmployee(String employeeId) {
     return jdbc.query("""
         SELECT * FROM attendance_record WHERE employee_id=? AND eligible=TRUE

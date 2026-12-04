@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import tmc.access.application.PermissionPolicy;
-import tmc.attendance.infrastructure.PayrollBatches;
+import tmc.attendance.application.PayrollBatchStore;
 import tmc.shared.Identity;
 import tmc.shared.audit.AuditWriter;
 import tmc.shared.clock.ClockProvider;
@@ -24,13 +24,13 @@ import tmc.shared.web.CorrelationIdFilter;
 @RequestMapping("/attendance/v1/timesheets/payroll/{month}")
 @ConditionalOnProperty(name = "tmc.accounts.enabled", havingValue = "true")
 public class PayrollBatchController {
-  private final PayrollBatches batches;
+  private final PayrollBatchStore batches;
   private final Identity identity;
   private final PermissionPolicy permissions;
   private final AuditWriter audit;
   private final ClockProvider clock;
 
-  public PayrollBatchController(PayrollBatches batches, Identity identity, PermissionPolicy permissions,
+  public PayrollBatchController(PayrollBatchStore batches, Identity identity, PermissionPolicy permissions,
       AuditWriter audit, ClockProvider clock) {
     this.batches = batches;
     this.identity = identity;
@@ -40,7 +40,7 @@ public class PayrollBatchController {
   }
 
   @GetMapping
-  public ResponseEntity<PayrollBatches.History> history(
+  public ResponseEntity<PayrollBatchStore.History> history(
       @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String auth, @PathVariable String month) {
     actor(auth);
     return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL, "no-store")
@@ -48,7 +48,7 @@ public class PayrollBatchController {
   }
 
   @PostMapping
-  public ResponseEntity<PayrollBatches.Batch> capture(
+  public ResponseEntity<PayrollBatchStore.Batch> capture(
       @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String auth, @PathVariable String month) {
     var actor = actor(auth);
     return batches.capture(TimesheetController.month(month), actor, CorrelationIdFilter.currentId(), clock.now())

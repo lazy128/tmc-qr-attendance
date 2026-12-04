@@ -107,6 +107,7 @@ export function QrCamera({
       });
 
     return stop;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- React 19 useEffectEvent callbacks are intentionally omitted.
   }, []);
 
   return <video ref={videoRef} aria-label="Camera quét QR" playsInline muted />;

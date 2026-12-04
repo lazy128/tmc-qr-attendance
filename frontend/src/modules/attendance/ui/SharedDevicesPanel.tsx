@@ -38,7 +38,10 @@ export function SharedDevicesPanel({
     };
   }, [month, site, employee, revision]);
 
-  const groups = new Map<string, { workDate: string; deviceKey: string; scans: SharedDeviceScan[] }>();
+  const groups = new Map<
+    string,
+    { workDate: string; deviceKey: string; scans: SharedDeviceScan[] }
+  >();
   for (const scan of scans ?? []) {
     const key = `${scan.workDate}/${scan.deviceKey}`;
     const group = groups.get(key);

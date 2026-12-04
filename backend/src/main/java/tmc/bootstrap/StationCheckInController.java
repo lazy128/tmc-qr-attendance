@@ -34,12 +34,12 @@ import tmc.access.domain.Direction;
 import tmc.access.domain.EventId;
 import tmc.access.domain.SiteId;
 import tmc.access.domain.StationId;
+import tmc.access.application.port.StationRegistry;
+import tmc.access.application.port.StationRegistry.Station;
 import tmc.access.domain.port.AttemptStore;
 import tmc.access.domain.port.Claims;
 import tmc.access.domain.port.CredentialReader;
 import tmc.access.domain.port.TokenValidator;
-import tmc.access.infrastructure.persistence.JdbcStationRegistry;
-import tmc.access.infrastructure.persistence.JdbcStationRegistry.Station;
 import tmc.attendance.application.TimesheetCalculator;
 import tmc.shared.StaffDirectory;
 import tmc.shared.WorkplaceSites;
@@ -56,7 +56,7 @@ import tmc.userqr.application.IssueQrToken;
 @ConditionalOnProperty(name = "tmc.accounts.enabled", havingValue = "true")
 public class StationCheckInController {
   private final WorkplaceAccounts accounts;
-  private final JdbcStationRegistry stations;
+  private final StationRegistry stations;
   private final StationQrTokens stationQr;
   private final CredentialReader credentials;
   private final IssueQrToken employeeQr;
@@ -68,7 +68,7 @@ public class StationCheckInController {
   private final JdbcTemplate jdbc;
   private final AuditWriter audit;
 
-  public StationCheckInController(WorkplaceAccounts accounts, JdbcStationRegistry stations, StationQrTokens stationQr,
+  public StationCheckInController(WorkplaceAccounts accounts, StationRegistry stations, StationQrTokens stationQr,
       CredentialReader credentials, IssueQrToken employeeQr, TokenValidator tokens, VerifyAccessUseCase verify,
       AttemptStore attempts, ClockProvider clock, TimesheetCalculator calculator, JdbcTemplate jdbc, AuditWriter audit) {
     this.accounts = accounts;
@@ -274,7 +274,7 @@ public class StationCheckInController {
   }
 
   private Station usableStation(String stationId, Direction direction) {
-    return stations.find(stationId).filter(station -> station.status() == JdbcStationRegistry.Status.ACTIVE
+    return stations.find(stationId).filter(station -> station.status() == StationRegistry.Status.ACTIVE
         && station.gate().attendance() && station.gate().directions().contains(direction)).orElse(null);
   }
 

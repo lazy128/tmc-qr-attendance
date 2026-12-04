@@ -75,6 +75,7 @@ export function EmployeeCheckIn({
     if (linkedCode?.kind !== "personal") return;
     const timer = window.setTimeout(() => confirmPersonal(linkedCode), 0);
     return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- React 19 useEffectEvent callback is intentionally omitted.
   }, [linkedCode]);
 
   async function submit(scan: CheckInRequest) {

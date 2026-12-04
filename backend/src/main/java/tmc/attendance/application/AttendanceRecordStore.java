@@ -10,4 +10,6 @@ public interface AttendanceRecordStore {
   Optional<AttendanceRecord> find(String eventId);
 
   List<AttendanceRecord> all();
+
+  List<AttendanceRecord> recentAcceptedForEmployee(String employeeId);
 }

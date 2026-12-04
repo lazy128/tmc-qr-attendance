@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { accountApi, canManageTimesheets, roleLabel, siteName } from "../workflow";
-import { AccountForm, useAuth } from "./Auth";
+import { AccountForm } from "./Auth";
+import { useAuth } from "./auth-context";
 
 export function AppPage({ title, children }: { title: string; children: ReactNode }) {
   const { account, setAccount } = useAuth();

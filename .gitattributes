@@ -1,2 +1,4 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
 backend/mvnw text eol=lf
 backend/mvnw.cmd text eol=crlf

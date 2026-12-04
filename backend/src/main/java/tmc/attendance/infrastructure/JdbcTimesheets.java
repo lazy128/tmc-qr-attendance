@@ -10,12 +10,12 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
+import tmc.attendance.application.TimesheetPublicationReader;
 import tmc.attendance.domain.TimesheetRow;
 import tmc.shared.DatabaseDialect;
 import tmc.shared.StaffDirectory;
 
-public final class JdbcTimesheets {
-  public record Publication(String period, long revision, String status, Instant updatedAt) {}
+public final class JdbcTimesheets implements TimesheetPublicationReader {
   private final JdbcTemplate jdbc;
 
   private final boolean postgres;

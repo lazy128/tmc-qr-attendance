@@ -27,11 +27,11 @@ import tmc.access.application.PermissionPolicy;
 import tmc.access.application.ScopeResolver;
 import tmc.attendance.application.AttendanceCsv;
 import tmc.attendance.application.TimesheetCalculator;
+import tmc.attendance.application.TimesheetManager;
+import tmc.attendance.application.TimesheetPublicationReader;
+import tmc.attendance.application.TimesheetWorkbookExporter;
 import tmc.attendance.domain.AttendanceRecord;
 import tmc.attendance.domain.TimesheetRow;
-import tmc.attendance.infrastructure.JdbcTimesheets;
-import tmc.attendance.infrastructure.TimesheetService;
-import tmc.attendance.infrastructure.XlsxTimesheetSink;
 import tmc.shared.Identity;
 import tmc.shared.EmployeeDirectory;
 import tmc.shared.StaffDirectory;
@@ -42,9 +42,9 @@ import tmc.shared.web.CorrelationIdFilter;
 
 @RestController
 public class TimesheetController {
-  private final TimesheetService timesheets;
-  private final JdbcTimesheets store;
-  private final XlsxTimesheetSink xlsx;
+  private final TimesheetManager timesheets;
+  private final TimesheetPublicationReader store;
+  private final TimesheetWorkbookExporter xlsx;
   private final TimesheetCalculator calculator;
   private final Identity identity;
   private final PermissionPolicy permissions;
@@ -54,7 +54,8 @@ public class TimesheetController {
   private final String workbookActor;
   private final EmployeeDirectory employees;
 
-  public TimesheetController(TimesheetService timesheets, JdbcTimesheets store, XlsxTimesheetSink xlsx,
+  public TimesheetController(TimesheetManager timesheets, TimesheetPublicationReader store,
+      TimesheetWorkbookExporter xlsx,
       TimesheetCalculator calculator, Identity identity, PermissionPolicy permissions, ScopeResolver scopes,
       AuditWriter audit, ClockProvider clock, EmployeeDirectory employees,
       @Value("${tmc.workflow.demo:false}") boolean demo, @Value("${tmc.accounts.enabled:false}") boolean workplace) {

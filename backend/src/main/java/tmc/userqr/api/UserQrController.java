@@ -15,12 +15,12 @@ import tmc.access.application.PermissionPolicy;
 import tmc.access.application.ScopeResolver;
 import tmc.access.domain.port.CredentialReader;
 import tmc.shared.Identity;
+import tmc.userqr.application.DeviceBindingStore;
 import tmc.userqr.application.IssueQrToken;
 import tmc.userqr.application.RevokeCredential;
 import tmc.shared.audit.AuditWriter;
 import tmc.shared.clock.ClockProvider;
 import tmc.shared.web.CorrelationIdFilter;
-import tmc.userqr.infrastructure.JdbcDeviceBindings;
 
 @RestController
 public class UserQrController {
@@ -32,11 +32,11 @@ public class UserQrController {
   private final PermissionPolicy permissions;
   private final ScopeResolver scopes;
   private final CredentialReader credentials;
-  private final JdbcDeviceBindings devices;
+  private final DeviceBindingStore devices;
 
   public UserQrController(IssueQrToken issue, RevokeCredential revoke, AuditWriter audit, ClockProvider clock,
       Identity identity, PermissionPolicy permissions, ScopeResolver scopes,
-      CredentialReader credentials, JdbcDeviceBindings devices) {
+      CredentialReader credentials, DeviceBindingStore devices) {
     this.issue = issue;
     this.revoke = revoke;
     this.audit = audit;
