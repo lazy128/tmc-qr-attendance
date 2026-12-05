@@ -2,8 +2,6 @@ package tmc.bootstrap;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
@@ -12,7 +10,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,6 +22,10 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import tmc.access.api.ApiError;
 import tmc.access.application.VerifyAccessUseCase;
+import tmc.access.application.port.SharedScanDeviceReader;
+import tmc.access.application.port.StationQrIssuanceStore;
+import tmc.access.application.port.StationRegistry;
+import tmc.access.application.port.StationRegistry.Station;
 import tmc.access.domain.AccessAttempt;
 import tmc.access.domain.AccessRequest;
 import tmc.access.domain.AccessRequest.BrowserScan;
@@ -34,8 +35,6 @@ import tmc.access.domain.Direction;
 import tmc.access.domain.EventId;
 import tmc.access.domain.SiteId;
 import tmc.access.domain.StationId;
-import tmc.access.application.port.StationRegistry;
-import tmc.access.application.port.StationRegistry.Station;
 import tmc.access.domain.port.AttemptStore;
 import tmc.access.domain.port.Claims;
 import tmc.access.domain.port.CredentialReader;
@@ -65,12 +64,14 @@ public class StationCheckInController {
   private final AttemptStore attempts;
   private final ClockProvider clock;
   private final TimesheetCalculator calculator;
-  private final JdbcTemplate jdbc;
+  private final StationQrIssuanceStore stationQrIssuance;
+  private final SharedScanDeviceReader sharedScanDevices;
   private final AuditWriter audit;
 
   public StationCheckInController(WorkplaceAccounts accounts, StationRegistry stations, StationQrTokens stationQr,
       CredentialReader credentials, IssueQrToken employeeQr, TokenValidator tokens, VerifyAccessUseCase verify,
-      AttemptStore attempts, ClockProvider clock, TimesheetCalculator calculator, JdbcTemplate jdbc, AuditWriter audit) {
+      AttemptStore attempts, ClockProvider clock, TimesheetCalculator calculator,
+      StationQrIssuanceStore stationQrIssuance, SharedScanDeviceReader sharedScanDevices, AuditWriter audit) {
     this.accounts = accounts;
     this.stations = stations;
     this.stationQr = stationQr;
@@ -81,7 +82,8 @@ public class StationCheckInController {
     this.attempts = attempts;
     this.clock = clock;
     this.calculator = calculator;
-    this.jdbc = jdbc;
+    this.stationQrIssuance = stationQrIssuance;
+    this.sharedScanDevices = sharedScanDevices;
     this.audit = audit;
   }
 
@@ -97,12 +99,10 @@ public class StationCheckInController {
     if (station == null) {
       return error(HttpStatus.CONFLICT, "STATION_UNAVAILABLE", "Cổng chấm công này đang tắt hoặc không hỗ trợ hướng đã chọn.", false);
     }
-    jdbc.queryForObject("SELECT username FROM workplace_account WHERE username=? FOR UPDATE", String.class, account.username());
+    stationQrIssuance.lockIssuer(account.username());
     active(auth);
     var now = clock.now();
-    long recent = jdbc.queryForObject("""
-        SELECT COUNT(*) FROM edge_audit WHERE actor=? AND action='STATION_QR_ISSUED' AND occurred_at>?
-        """, Long.class, account.username(), now.minusSeconds(60).atOffset(java.time.ZoneOffset.UTC));
+    long recent = stationQrIssuance.countRecentIssues(account.username(), now.minusSeconds(60));
     if (recent >= 30) {
       return error(HttpStatus.TOO_MANY_REQUESTS, "STATION_QR_RATE_LIMIT", "Cổng đang làm mới mã quá thường xuyên. Hãy thử lại sau.", true);
     }
@@ -198,29 +198,7 @@ public class StationCheckInController {
     if (active(auth).role() != Role.ADMIN) {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Chỉ quản trị viên được xem thiết bị chấm công trùng.");
     }
-    return ok(jdbc.query("""
-        WITH scans AS (
-          SELECT event_id, scan_work_date, scan_device_key, a.employee_id, a.site_id, a.scanned_at, a.direction
-          FROM access_attempt a
-          WHERE scan_work_date>=? AND scan_work_date<? AND scan_device_key IS NOT NULL AND decision='ALLOW'
-            AND (command_state='ACKED' OR evidence IN ('PERSONAL_CHECK_IN','MANUAL_PASSAGE'))
-        ), shared AS (
-          SELECT scan_work_date, scan_device_key FROM scans
-          GROUP BY scan_work_date, scan_device_key HAVING COUNT(DISTINCT employee_id)>1
-        )
-        SELECT s.*, p.full_name, w.username FROM scans s
-        JOIN shared g ON g.scan_work_date=s.scan_work_date AND g.scan_device_key=s.scan_device_key
-        LEFT JOIN workplace_employee p ON p.employee_id=s.employee_id
-        LEFT JOIN workplace_account w ON w.employee_id=s.employee_id
-        WHERE EXISTS (SELECT 1 FROM scans f
-          WHERE f.scan_work_date=s.scan_work_date AND f.scan_device_key=s.scan_device_key
-            AND (?='' OR f.site_id=?) AND (?='' OR f.employee_id=?))
-        ORDER BY s.scan_work_date DESC, s.scan_device_key, s.scanned_at, s.event_id
-        """, (row, index) -> new SharedDeviceScan(row.getString("event_id"), row.getString("scan_device_key"),
-        row.getObject("scan_work_date", LocalDate.class), row.getString("employee_id"), row.getString("full_name"),
-        row.getString("username"), row.getString("site_id"), row.getString("direction"),
-        row.getObject("scanned_at", OffsetDateTime.class).toInstant()),
-        month.atDay(1), month.plusMonths(1).atDay(1), siteId, siteId, employeeId, employeeId));
+    return ok(sharedScanDevices.findSharedDevices(month, siteId, employeeId));
   }
 
   private Claims personalClaims(String code) {
@@ -301,7 +279,5 @@ public class StationCheckInController {
   }
 
   public record Scan(String code) {}
-  public record SharedDeviceScan(String eventId, String deviceKey, LocalDate workDate, String employeeId,
-      String employeeName, String username, String siteId, String direction, Instant scannedAt) {}
   public record Result(String eventId, String direction, String decision, String reasonCode, String command, String evidence, Instant scannedAt) {}
 }

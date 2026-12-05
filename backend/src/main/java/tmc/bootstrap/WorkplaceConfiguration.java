@@ -14,6 +14,10 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
+import tmc.access.application.port.SharedScanDeviceReader;
+import tmc.access.application.port.StationQrIssuanceStore;
+import tmc.access.infrastructure.persistence.JdbcSharedScanDeviceReader;
+import tmc.access.infrastructure.persistence.JdbcStationQrIssuanceStore;
 import tmc.access.infrastructure.security.WorkplacePolicy;
 import tmc.shared.auth.StationQrTokens;
 import tmc.shared.auth.WorkplaceAccounts;
@@ -35,6 +39,12 @@ public class WorkplaceConfiguration {
 
   @Bean
   StationQrTokens stationQrTokens(@Value("${TMC_SESSION_KEY:}") String key) { return new StationQrTokens(key); }
+
+  @Bean
+  StationQrIssuanceStore stationQrIssuanceStore(JdbcTemplate jdbc) { return new JdbcStationQrIssuanceStore(jdbc); }
+
+  @Bean
+  SharedScanDeviceReader sharedScanDeviceReader(JdbcTemplate jdbc) { return new JdbcSharedScanDeviceReader(jdbc); }
 
   @Bean
   ApplicationRunner firstAdministrator(WorkplaceAccounts accounts,

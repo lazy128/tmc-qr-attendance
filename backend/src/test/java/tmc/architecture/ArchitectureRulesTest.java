@@ -28,6 +28,12 @@ class ArchitectureRulesTest {
       .resideInAPackage("tmc..infrastructure..");
 
   @ArchTest
+  static final ArchRule controllersMustNotDependOnJdbcOrInfrastructure = noClasses()
+      .that().haveSimpleNameEndingWith("Controller")
+      .should().dependOnClassesThat()
+      .resideInAnyPackage("tmc..infrastructure..", "org.springframework.jdbc..");
+
+  @ArchTest
   static final ArchRule modulesMustNotHaveDependencyCycles = slices()
       .matching("tmc.(*)..")
       .should().beFreeOfCycles();
